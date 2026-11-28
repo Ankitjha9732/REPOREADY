@@ -1,0 +1,73 @@
+import { forwardRef, useMemo } from 'react';
+import { cva } from 'class-variance-authority';
+import { Loader2 } from 'lucide-react';
+import { cn } from '../../utils/cn';
+
+export const buttonVariants = cva(
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50',
+  {
+    variants: {
+      variant: {
+        default:
+          'bg-brand-600 text-white hover:bg-brand-500 active:bg-brand-700 shadow-sm shadow-brand-500/20',
+        brand:
+          'bg-brand-600 text-white hover:bg-brand-500 active:bg-brand-700 shadow-sm shadow-brand-500/20',
+        secondary:
+          'bg-bg-elevated text-text hover:bg-bg-hover active:bg-bg-active border border-border',
+        outline:
+          'border border-border bg-transparent text-text hover:bg-bg-hover active:bg-bg-active',
+        ghost: 'text-text-muted hover:bg-bg-hover active:bg-bg-active',
+        danger: 'bg-danger-600 text-white hover:bg-danger-500 active:bg-danger-700 shadow-sm shadow-danger-500/20',
+        success: 'bg-accent-600 text-white hover:bg-accent-500 active:bg-accent-700 shadow-sm shadow-accent-500/20',
+      },
+      size: {
+        sm: 'h-8 px-3 text-xs gap-1.5',
+        default: 'h-10 px-4 gap-2',
+        lg: 'h-11 px-6 text-base gap-2',
+        xl: 'h-12 px-8 text-lg gap-2',
+        icon: 'h-10 w-10',
+        'icon-sm': 'h-8 w-8',
+        'icon-lg': 'h-12 w-12',
+      },
+      fullWidth: {
+        true: 'w-full',
+      },
+    },
+    defaultVariants: {
+      variant: 'default',
+      size: 'default',
+      fullWidth: false,
+    },
+  }
+);
+
+export const Button = forwardRef(
+  ({ className, variant, size, fullWidth, isLoading, disabled, children, ...props }, ref) => {
+    const isDisabled = disabled || isLoading;
+    const content = useMemo(
+      () =>
+        isLoading ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <span className="sr-only">Loading</span>
+          </>
+        ) : (
+          children
+        ),
+      [isLoading, children]
+    );
+
+    return (
+      <button
+        ref={ref}
+        className={cn(buttonVariants({ variant, size, fullWidth, className }))}
+        disabled={isDisabled}
+        aria-busy={isLoading ?? undefined}
+        {...props}
+      >
+        {content}
+      </button>
+    );
+  }
+);
+Button.displayName = 'Button';

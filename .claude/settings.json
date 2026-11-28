@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npx ts-node *)",
+      "Bash(node dist/app.js)",
+      "Bash(kill %bthyqb88f)",
+      "Bash(npm run *)",
+      "Bash(kill %b7xqmd09e)",
+      "Bash(nohup npm run dev)",
+      "Bash(curl -s http://localhost:5000/api/health)",
+      "Bash(npm ls *)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\ankit\\OneDrive\\Documents\\RepoReady\\backend"
+    ]
+  }
+}
