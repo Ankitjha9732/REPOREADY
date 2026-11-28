@@ -5,7 +5,7 @@ import { Badge, Card, CardHeader, CardTitle, Progress } from '../ui';
  * Static visual preview of the repository analysis output.
  * Shows the shape of the Product X-Ray without any real analysis logic.
  */
-export function ProjectAnalysisPreview() {
+export function ProjectAnalysisPreview({ showCoverage = true }) {
   return (
     <Card variant="elevated">
       <CardHeader>
@@ -67,28 +67,30 @@ export function ProjectAnalysisPreview() {
           </ol>
         </div>
 
-        <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-            Knowledge Map Coverage
-          </h4>
-          <div className="space-y-2.5">
-            {[
-              { label: 'Architecture', value: 82 },
-              { label: 'Authentication', value: 61 },
-              { label: 'Data & Persistence', value: 74 },
-              { label: 'Deployment & Scaling', value: 38 },
-            ].map((item) => (
-              <div key={item.label} className="flex items-center gap-3">
-                <span className="w-40 shrink-0 text-sm text-text-muted">{item.label}</span>
-                <Progress value={item.value} size="sm" showLabel />
-              </div>
-            ))}
+        {showCoverage && (
+          <div>
+            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Knowledge Map Coverage
+            </h4>
+            <div className="space-y-2.5">
+              {[
+                { label: 'Architecture', value: 82 },
+                { label: 'Authentication', value: 61 },
+                { label: 'Data & Persistence', value: 74 },
+                { label: 'Deployment & Scaling', value: 38 },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center gap-3">
+                  <span className="w-40 shrink-0 text-sm text-text-muted">{item.label}</span>
+                  <Progress value={item.value} size="sm" showLabel />
+                </div>
+              ))}
+            </div>
           </div>
-          <p className="mt-3 flex items-center gap-1.5 text-xs text-text-muted">
-            <CheckCircle2 className="h-3.5 w-3.5 text-accent-500" aria-hidden="true" />
-            Every claim is grounded in your actual code, not inferred from a chat.
-          </p>
-        </div>
+        )}
+        <p className="flex items-center gap-1.5 text-xs text-text-muted">
+          <CheckCircle2 className="h-3.5 w-3.5 text-accent-500" aria-hidden="true" />
+          Every claim is grounded in your actual code, not inferred from a chat.
+        </p>
       </div>
     </Card>
   );

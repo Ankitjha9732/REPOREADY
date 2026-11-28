@@ -34,7 +34,7 @@ const spotlightCardStyle = {
 
 function Features() {
   return (
-    <section id="features" className="py-24 bg-bg" aria-labelledby="features-heading">
+    <section id="features" className="scroll-mt-4 py-24 bg-bg" aria-labelledby="features-heading">
       <div className="container-wide">
         <Reveal>
           <div className="mx-auto max-w-3xl text-center">

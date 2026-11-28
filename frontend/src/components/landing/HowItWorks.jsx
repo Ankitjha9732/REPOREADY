@@ -24,7 +24,7 @@ const steps = [
 
 function HowItWorks() {
   return (
-    <section id="how-it-works" className="py-24 bg-bg-elevated/30" aria-labelledby="how-it-works-heading">
+    <section id="how-it-works" className="scroll-mt-4 py-24 bg-bg-elevated/30" aria-labelledby="how-it-works-heading">
       <div className="container-wide">
         <Reveal>
           <div className="mx-auto max-w-3xl text-center">

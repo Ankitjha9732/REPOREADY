@@ -1,37 +1,48 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  FolderGit2,
-  BookOpen,
-  Target,
-  Settings,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  Menu,
-  User,
-  Shield,
-} from 'lucide-react';
+import { LayoutDashboard, FolderGit2, BookOpen, Target, LogOut, Menu, X } from 'lucide-react';
 import { cn } from '../utils/cn';
-import { Button } from '../components/ui';
-import { Avatar } from '../components/ui';
-import { Dropdown } from '../components/ui';
+import { Avatar, Button, Dropdown } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 
 const navItems = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: '1' },
-  { to: '/repositories', label: 'Repositories', icon: FolderGit2, shortcut: '2' },
-  { to: '/analyses', label: 'Analyses', icon: BookOpen, shortcut: '3' },
-  { to: '/preparation', label: 'Preparation', icon: Target, shortcut: '4' },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/repositories', label: 'Repositories', icon: FolderGit2 },
+  { to: '/analyses', label: 'Analyses', icon: BookOpen },
 ];
 
 export function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef(null);
+  const headerRef = useRef(null);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    const onPointerDown = (event) => {
+      if (!headerRef.current?.contains(event.target)) setMobileOpen(false);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [mobileOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -39,145 +50,142 @@ export function AppLayout() {
   };
 
   const userMenuItems = [
-    { label: 'Profile', icon: <User className="h-4 w-4" />, onClick: () => navigate('/settings') },
-    { label: 'Settings', icon: <Settings className="h-4 w-4" />, onClick: () => navigate('/settings') },
+    { label: 'Preparation', icon: <Target className="h-4 w-4" />, onClick: () => navigate('/preparation') },
     { divider: true },
-    { label: 'Log out', icon: <LogOut className="h-4 w-4" />, onClick: handleLogout, danger: true },
+    { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onClick: handleLogout, danger: true },
   ];
 
-  return (
-    <div className="flex min-h-screen bg-bg">
-      {/* Mobile sidebar overlay */}
-      {mobileSidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          onClick={() => setMobileSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+  const isActive = (to) => pathname === to || pathname.startsWith(`${to}/`);
 
-      {/* Sidebar */}
-      <aside
-        className={cn(
-          'fixed lg:relative z-50 flex h-full w-64 flex-col border-r border-border bg-bg-elevated transition-all duration-300 ease-out',
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-          mobileSidebarOpen && 'translate-x-0'
-        )}
-        aria-label="Main navigation"
-      >
-        <div className="flex h-16 items-center justify-between border-b border-border px-4">
-          <Link to="/dashboard" className="flex items-center gap-2.5" aria-label="RepoReady home">
+  return (
+    <div className="flex min-h-screen flex-col bg-bg">
+      <header ref={headerRef} className="sticky top-0 z-40 border-b border-border/60 bg-bg/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+          <Link
+            to="/dashboard"
+            className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            aria-label="RepoReady dashboard"
+          >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
               R
             </span>
-            <span className={cn('text-lg font-semibold tracking-tight text-text transition-opacity', !sidebarOpen && 'opacity-0')}>
-              RepoReady
-            </span>
+            <span className="text-lg font-semibold tracking-tight text-text">RepoReady</span>
           </Link>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={() => setMobileSidebarOpen(false)}
-            aria-label="Close sidebar"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </Button>
-        </div>
 
-        <nav className="flex-1 overflow-y-auto p-4 space-y-1" aria-label="Primary navigation">
-          {navItems.map((item) => {
-            const active = pathname === item.to || pathname.startsWith(item.to + '/');
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',
-                  active
-                    ? 'bg-brand-500/15 text-brand-400 border border-brand-500/30'
-                    : 'text-text-muted hover:bg-bg-hover hover:text-text',
-                  !sidebarOpen && 'justify-center px-2'
-                )}
-                title={!sidebarOpen ? item.label : undefined}
-              >
-                <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className={cn('truncate transition-opacity', !sidebarOpen && 'opacity-0')}>{item.label}</span>
-                {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />}
-              </Link>
-            );
-          })}
-        </nav>
+          <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">
+            {navItems.map((item) => {
+              const active = isActive(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+                    active
+                      ? 'bg-brand-500/10 text-brand-300'
+                      : 'text-text-muted hover:bg-bg-hover hover:text-text'
+                  )}
+                >
+                  <item.icon className="h-4 w-4" aria-hidden="true" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
 
-        <div className="border-t border-border p-4">
-          <div className="space-y-2">
-            <Link
-              to="/settings"
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all',
-                'text-text-muted hover:bg-bg-hover hover:text-text',
-                !sidebarOpen && 'justify-center px-2'
-              )}
-              title={!sidebarOpen ? 'Settings' : undefined}
-            >
-              <Settings className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className={cn('truncate transition-opacity', !sidebarOpen && 'opacity-0')}>Settings</span>
-            </Link>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border/50 bg-bg/80 backdrop-blur-md px-4 sm:px-6 lg:px-8">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={() => setMobileSidebarOpen(true)}
-            aria-label="Open menu"
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden lg:flex"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-          >
-            {sidebarOpen ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-          </Button>
-
-          <div className="flex-1" />
-
-          <div className="flex items-center gap-2">
-            <Dropdown trigger={<User className="h-5 w-5 text-text-muted" />} items={userMenuItems} align="end" />
+          <div className="ml-auto flex items-center gap-2">
             {user && (
-              <div className="hidden lg:flex items-center gap-3">
-                <Avatar
-                  src={user.avatar}
-                  name={user.username}
-                  size="sm"
-                  alt={user.username}
+              <div className="hidden md:block">
+                <Dropdown
+                  align="end"
+                  trigger={
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text-muted transition-colors hover:bg-bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                    >
+                      <Avatar src={user.avatar} name={user.username} alt={user.username} size="sm" />
+                      <span className="max-w-[10rem] truncate font-medium text-text">{user.username}</span>
+                    </button>
+                  }
+                  items={userMenuItems}
                 />
-                <div className="text-left">
-                  <p className="text-sm font-medium text-text">{user.username}</p>
-                  <p className="text-xs text-text-muted">Developer</p>
-                </div>
               </div>
             )}
-          </div>
-        </header>
 
-        {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <Outlet />
-        </main>
-      </div>
+            <Button
+              ref={menuButtonRef}
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              onClick={() => setMobileOpen((value) => !value)}
+              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileOpen}
+              aria-controls="app-mobile-menu"
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+          </div>
+        </div>
+
+        {mobileOpen && (
+          <div
+            id="app-mobile-menu"
+            className="absolute inset-x-0 top-16 border-t border-border/60 bg-bg/95 shadow-elevated backdrop-blur-md md:hidden"
+          >
+            <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3 sm:px-6" aria-label="Mobile primary">
+              {navItems.map((item) => {
+                const active = isActive(item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                      active
+                        ? 'bg-brand-500/10 text-brand-300'
+                        : 'text-text-muted hover:bg-bg-hover hover:text-text'
+                    )}
+                  >
+                    <item.icon className="h-4 w-4" aria-hidden="true" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+              <Link
+                to="/preparation"
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-text-muted transition-colors hover:bg-bg-hover hover:text-text"
+              >
+                <Target className="h-4 w-4" aria-hidden="true" />
+                Preparation
+              </Link>
+              <div className="my-1 h-px bg-border" />
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  {user && <Avatar src={user.avatar} name={user.username} alt={user.username} size="sm" />}
+                  <span className="truncate text-sm font-medium text-text">{user?.username ?? 'Account'}</span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="text-danger-400 hover:bg-danger-500/10 hover:text-danger-300"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Sign out
+                </Button>
+              </div>
+            </nav>
+          </div>
+        )}
+      </header>
+
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <Outlet />
+      </main>
     </div>
   );
 }
