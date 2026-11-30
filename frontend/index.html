@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var themes = ['dark', 'light'];
+        var theme = 'dark';
+        try {
+          var savedTheme = localStorage.getItem('repoready-theme');
+          if (themes.indexOf(savedTheme) !== -1) theme = savedTheme;
+        } catch (error) {
+          theme = 'dark';
+        }
+        root.dataset.theme = theme;
+        root.dataset.accent = 'violet';
+        root.style.colorScheme = theme;
+      })();
+    </script>
     <title>frontend</title>
   </head>
   <body>

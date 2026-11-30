@@ -28,12 +28,12 @@ export const Textarea = forwardRef(
           aria-describedby={describedBy}
           className={cn(
             'w-full rounded-lg border bg-bg-elevated px-3 py-3 text-sm text-text placeholder:text-text-subtle resize-y min-h-[100px]',
-            'transition-all duration-200 hover:border-border-strong caret-brand-400',
-            'focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 focus:ring-offset-bg',
+            'transition-all duration-200 hover:border-border-strong caret-accent-text',
+            'focus:outline-none focus:ring-2 focus:ring-accent-ring focus:ring-offset-2 focus:ring-offset-bg',
             'disabled:cursor-not-allowed disabled:opacity-50',
             error
               ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500'
-              : 'border-border focus:border-brand-500',
+              : 'border-border focus:border-accent-ring',
             className
           )}
           {...props}

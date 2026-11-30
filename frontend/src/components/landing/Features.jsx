@@ -7,22 +7,22 @@ const features = [
   {
     icon: GitBranch,
     title: 'Architecture analysis',
-    description: 'See the layers, boundaries, and data flows that actually exist in your repository.',
+    description: 'See the layers and data flows that exist in your repo.',
   },
   {
     icon: Layers,
     title: 'Knowledge map',
-    description: 'Find the parts of your project you can explain clearly and the gaps you need to close.',
+    description: 'Find what you can explain and what you need to review.',
   },
   {
     icon: ShieldCheck,
     title: 'Project defense',
-    description: 'Turn source files into interview-ready explanations grounded in real implementation details.',
+    description: 'Turn source files into explanations grounded in your code.',
   },
   {
     icon: MessageSquareText,
     title: 'Mock interviews',
-    description: 'Practice questions that adapt to your answers and focus on your project’s real complexity.',
+    description: 'Practice questions that adapt to your answers.',
   },
 ];
 
@@ -34,7 +34,7 @@ const spotlightCardStyle = {
 
 function Features() {
   return (
-    <section id="features" className="scroll-mt-4 py-24 bg-bg" aria-labelledby="features-heading">
+    <section id="features" className="scroll-mt-4 py-24 sm:py-32 bg-bg" aria-labelledby="features-heading">
       <div className="container-wide">
         <Reveal>
           <div className="mx-auto max-w-3xl text-center">
@@ -44,8 +44,8 @@ function Features() {
             <h2 id="features-heading" className="heading-2 text-text">
               Deep, code-grounded understanding
             </h2>
-            <p className="mt-4 text-lg text-text-muted">
-              Not surface-level summaries. Every insight traces back to your actual code.
+            <p className="body-copy mx-auto mt-4 text-lg">
+              Every insight traces back to your code.
             </p>
           </div>
         </Reveal>

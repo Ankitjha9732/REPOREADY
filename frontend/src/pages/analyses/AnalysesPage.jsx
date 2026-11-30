@@ -1,19 +1,33 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { FolderGit2, FileCode2, Clock, CheckCircle2, Target, BookOpen, Search } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Clock,
+  FileCode2,
+  FolderGit2,
+  Search,
+  Target,
+} from 'lucide-react';
 import api from '../../services/api';
 import {
-  Card, CardHeader, CardTitle, CardDescription,
-  Badge, Progress, EmptyState, Input, Skeleton,
-  Button, Tabs
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  Progress,
+  Skeleton,
+  Tabs,
 } from '../../components/ui';
-import { cn } from '../../utils/cn';
+import CountUp from '../../components/reactbits/CountUp';
 
 const statusTone = {
   completed: 'success',
-  processing: 'warning',
-  pending: 'default',
+  processing: 'brand',
+  pending: 'neutral',
   failed: 'danger',
 };
 
@@ -24,73 +38,112 @@ const statusLabel = {
   failed: 'Failed',
 };
 
+function StatusCard({ label, value, icon: Icon, tone }) {
+  return (
+    <Card variant="subtle" padding="sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="caption text-text-subtle">{label}</p>
+        <span
+          className={`flex h-9 w-9 items-center justify-center rounded-lg ring-1 ring-inset ${tone}`}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </div>
+      <p className="heading-3 mt-3 font-mono tabular-nums text-text">
+        <CountUp to={value} duration={1} trigger="load" />
+      </p>
+    </Card>
+  );
+}
+
 function AnalysisCard({ project }) {
   const { repository, analysis } = project;
-  const isComplete = analysis?.analysisStatus === 'completed';
-  const readinessScore = analysis?.aiReport?.readinessScore ?? analysis?.readinessScore ?? 0;
+  const status = analysis?.analysisStatus ?? 'pending';
+  const isComplete = status === 'completed';
+  const readiness = analysis?.readinessScore ?? analysis?.aiReport?.readinessScore ?? 0;
 
-  const formattedDate = analysis?.updatedAt
-    ? new Date(analysis.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-    : new Date(repository.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const formattedDate = new Date(
+    analysis?.updatedAt ?? repository.updatedAt
+  ).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 
   return (
-    <Card variant="default" hover className="flex flex-col">
+    <Card variant="default" hover className="flex h-full flex-col">
       <div className="flex-1">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h3 className="text-base font-semibold text-text truncate">{repository.name}</h3>
-          <Badge variant={isComplete ? 'success' : statusTone[analysis?.analysisStatus ?? 'pending']}>
-            {isComplete ? 'Ready' : statusLabel[analysis?.analysisStatus ?? 'pending']}
-          </Badge>
+        <div className="mb-4 flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-bg-hover text-text-subtle ring-1 ring-inset ring-border">
+            <FolderGit2 className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="heading-5 truncate text-text">{repository.name}</h3>
+              <Badge variant={statusTone[status]} size="sm" dot className="shrink-0">
+                {statusLabel[status]}
+              </Badge>
+            </div>
+            <p className="body mt-1 line-clamp-2 text-text-muted">
+              {repository.description ?? 'No description provided.'}
+            </p>
+          </div>
         </div>
-        <p className="mb-4 line-clamp-2 text-sm text-text-muted">
-          {repository.description ?? 'No description provided.'}
-        </p>
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {repository.language && <Badge variant="default">{repository.language}</Badge>}
-          {isComplete && readinessScore > 0 && (
-            <Badge variant="brand" className="gap-1">
-              <CheckCircle2 className="h-3 w-3" />
-              {readinessScore}% ready
-            </Badge>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-text-subtle">
+          {repository.language && (
+            <Badge variant="outline" size="sm">{repository.language}</Badge>
           )}
-          <span className="inline-flex items-center gap-1 text-xs text-text-muted">
+          <span className="inline-flex items-center gap-1">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             {isComplete ? 'Analyzed' : 'Updated'} {formattedDate}
           </span>
+          {isComplete && readiness > 0 && (
+            <span className="font-mono text-text">{readiness}% readiness</span>
+          )}
         </div>
-        {isComplete && (
-          <div className="mb-4">
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="text-text-muted">Readiness</span>
-              <span className="font-mono font-medium text-text">{readinessScore}%</span>
-            </div>
-            <Progress value={readinessScore} size="sm" tone={readinessScore >= 80 ? 'success' : readinessScore >= 60 ? 'warning' : 'danger'} />
+
+        {isComplete && readiness > 0 && (
+          <div className="mt-4">
+            <Progress
+              value={readiness}
+              size="sm"
+              tone={readiness >= 80 ? 'success' : 'brand'}
+              label={`${repository.name} readiness`}
+            />
           </div>
         )}
       </div>
-      <div className="mt-auto border-t border-border pt-4 flex gap-2">
+
+      <div className="mt-5 border-t border-border pt-4">
         {isComplete ? (
-          <>
-            <Link to={`/repository/${repository.id}/xray`} className="flex-1">
+          <div className="flex flex-col gap-2">
+            <Link to={`/repository/${repository.id}/xray`}>
               <Button variant="outline" fullWidth size="sm">
-                View Analysis
+                View analysis
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </Link>
-            <Link to={`/repository/${repository.id}/defend`} className="flex-1">
-              <Button variant="secondary" fullWidth size="sm">
-                <Target className="h-3.5 w-3.5 mr-1.5" /> Defend
-              </Button>
-            </Link>
-            <Link to={`/repository/${repository.id}/prepare`} className="flex-1">
-              <Button variant="outline" fullWidth size="sm">
-                <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Prepare
-              </Button>
-            </Link>
-          </>
+            <div className="flex gap-2">
+              <Link to={`/repository/${repository.id}/defend`} className="flex-1">
+                <Button variant="secondary" fullWidth size="sm">
+                  <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                  Defend
+                </Button>
+              </Link>
+              <Link to={`/repository/${repository.id}/prepare`} className="flex-1">
+                <Button variant="outline" fullWidth size="sm">
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  Prepare
+                </Button>
+              </Link>
+            </div>
+          </div>
         ) : (
-          <Link to={`/repository/${repository.id}/analyze`} className="flex-1">
+          <Link to={`/repository/${repository.id}/analyze`}>
             <Button fullWidth size="sm">
-              <FileCode2 className="h-3.5 w-3.5 mr-1.5" /> Analyze
+              <FileCode2 className="h-4 w-4" aria-hidden="true" />
+              Analyze repository
             </Button>
           </Link>
         )}
@@ -101,21 +154,27 @@ function AnalysisCard({ project }) {
 
 function AnalysisCardSkeleton() {
   return (
-    <Card variant="default" className="flex flex-col">
-      <div className="flex-1 space-y-4 p-6">
-        <Skeleton className="h-5 w-3/4" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-1/2" />
+    <Card variant="default" className="flex h-full flex-col">
+      <div className="flex-1 space-y-4">
+        <div className="flex items-start gap-3">
+          <Skeleton className="h-10 w-10 rounded-lg" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        </div>
         <div className="flex gap-2">
           <Skeleton className="h-6 w-20" />
-          <Skeleton className="h-6 w-24" />
           <Skeleton className="h-6 w-28" />
         </div>
       </div>
-      <div className="border-t border-border pt-4 flex gap-2">
+      <div className="mt-5 space-y-2 border-t border-border pt-4">
         <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
-        <Skeleton className="h-8 w-full" />
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </div>
       </div>
     </Card>
   );
@@ -125,7 +184,12 @@ export function AnalysesPage() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const { data: repositories = [], isLoading, error, refetch } = useQuery({
+  const {
+    data: repositories = [],
+    isLoading: reposLoading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['repositories'],
     queryFn: async () => {
       const res = await api.get('/api/repositories');
@@ -133,7 +197,7 @@ export function AnalysesPage() {
     },
   });
 
-  const { data: analysesData } = useQuery({
+  const { data: analysesData, isLoading: analysesLoading } = useQuery({
     queryKey: ['all-analyses', repositories.map(r => r.id).join(',')],
     queryFn: async () => {
       const results = await Promise.all(
@@ -152,30 +216,50 @@ export function AnalysesPage() {
   });
 
   const projects = analysesData ?? [];
+  const loading = reposLoading || (repositories.length > 0 && analysesLoading);
 
-  const filtered = projects.filter((p) => {
-    const matchesQuery = p.repository.name.toLowerCase().includes(query.trim().toLowerCase());
-    const matchesStatus = statusFilter === 'all' || p.analysis?.analysisStatus === statusFilter;
+  const filtered = projects.filter((project) => {
+    const matchesQuery = project.repository.name
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
+    const status = project.analysis?.analysisStatus ?? 'pending';
+    const matchesStatus =
+      statusFilter === 'all' ||
+      status === statusFilter ||
+      (statusFilter === 'pending' && !project.analysis);
     return matchesQuery && matchesStatus;
   });
 
   const completedCount = projects.filter((p) => p.analysis?.analysisStatus === 'completed').length;
   const processingCount = projects.filter((p) => p.analysis?.analysisStatus === 'processing').length;
-  const pendingCount = projects.filter((p) => !p.analysis || p.analysis?.analysisStatus === 'pending').length;
+  const pendingCount = projects.filter(
+    (p) => !p.analysis || p.analysis.analysisStatus === 'pending'
+  ).length;
+  const hasFilters = query.trim() !== '' || statusFilter !== 'all';
 
-  if (isLoading) {
+  const clearFilters = () => {
+    setQuery('');
+    setStatusFilter('all');
+  };
+
+  if (loading) {
     return (
       <div className="space-y-6 animate-fade-in">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">Analyses</h1>
-            <p className="mt-1 text-sm text-text-muted">Loading your analyses&hellip;</p>
-          </div>
+        <div>
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="mt-3 h-8 w-56" />
+          <Skeleton className="mt-2 h-4 w-80 max-w-full" />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20" />)}
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}
         </div>
-        <div className="grid gap-6 lg:grid-cols-3">
+        <Card variant="subtle" padding="sm">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <Skeleton className="h-10 w-full lg:max-w-xs" />
+            <Skeleton className="h-8 w-72 lg:ml-auto" />
+          </div>
+        </Card>
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => <AnalysisCardSkeleton key={i} />)}
         </div>
       </div>
@@ -185,17 +269,17 @@ export function AnalysesPage() {
   if (error) {
     return (
       <div className="space-y-6 animate-fade-in">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">Analyses</h1>
-            <p className="mt-1 text-sm text-text-muted">View and manage your project analyses.</p>
-          </div>
+        <div>
+          <p className="caption text-text-subtle">Analyses</p>
+          <h1 className="heading-3 mt-1 text-text">Analyses</h1>
+          <p className="body mt-1 text-text-muted">
+            Browse analysis results across your repositories.
+          </p>
         </div>
-        <EmptyState
-          icon={FileCode2}
-          title="Unable to load analyses"
-          description="Failed to load analyses. Please try again later."
-          action={<Button variant="outline" onClick={() => void refetch()}>Retry</Button>}
+        <ErrorState
+          title="Couldn't load analyses"
+          message="We couldn't fetch your repositories. Check your connection and try again."
+          onRetry={() => void refetch()}
         />
       </div>
     );
@@ -203,91 +287,116 @@ export function AnalysesPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">Analyses</h1>
-          <p className="mt-1 text-sm text-text-muted">View and manage your project analyses.</p>
+          <p className="caption text-text-subtle">Analyses</p>
+          <h1 className="heading-3 mt-1 text-text">Analyses</h1>
+          <p className="body mt-1 text-text-muted">
+            Browse analysis results across your repositories.
+          </p>
         </div>
         <Link to="/repositories">
           <Button variant="secondary">
-            <FolderGit2 className="h-4 w-4 mr-2" /> Browse Repositories
+            <FolderGit2 className="h-4 w-4" aria-hidden="true" />
+            Browse repositories
           </Button>
         </Link>
-      </div>
+      </header>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card variant="subtle">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-text-muted">Completed</p>
-              <p className="text-2xl font-bold text-text">{completedCount}</p>
-            </div>
-            <CheckCircle2 className="h-8 w-8 text-accent-500" />
-          </div>
-        </Card>
-        <Card variant="subtle">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-text-muted">In Progress</p>
-              <p className="text-2xl font-bold text-text">{processingCount}</p>
-            </div>
-            <Clock className="h-8 w-8 text-warning-500" />
-          </div>
-        </Card>
-        <Card variant="subtle">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-text-muted">Pending</p>
-              <p className="text-2xl font-bold text-text">{pendingCount}</p>
-            </div>
-            <Search className="h-8 w-8 text-text-muted" />
-          </div>
-        </Card>
+        <StatusCard
+          label="Completed"
+          value={completedCount}
+          icon={FileCode2}
+          tone="bg-accent-500/10 text-accent-400 ring-accent-500/20"
+        />
+        <StatusCard
+          label="In progress"
+          value={processingCount}
+          icon={Clock}
+          tone="bg-brand-500/10 text-brand-400 ring-brand-500/20"
+        />
+        <StatusCard
+          label="Not analyzed"
+          value={pendingCount}
+          icon={Search}
+          tone="bg-bg-hover text-text-subtle ring-border"
+        />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          type="search"
-          placeholder="Search analyses&hellip;"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="sm:w-72"
-          leadingIcon={<Search className="h-4 w-4" />}
-        />
-        <Tabs
-          tabs={[
-            { value: 'all', label: 'All', badge: projects.length },
-            { value: 'completed', label: 'Completed', badge: completedCount },
-            { value: 'processing', label: 'In Progress', badge: processingCount },
-            { value: 'pending', label: 'Pending', badge: pendingCount },
-          ]}
-          value={statusFilter}
-          onChange={setStatusFilter}
-          variant="pills"
-          className="ml-auto"
-        />
+      <Card variant="subtle" padding="sm">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="w-full lg:max-w-xs">
+            <Input
+              type="search"
+              placeholder="Search analyses…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="Search analyses"
+              leadingIcon={<Search className="h-4 w-4" />}
+            />
+          </div>
+          <Tabs
+            tabs={[
+              { value: 'all', label: 'All', badge: projects.length },
+              { value: 'completed', label: 'Completed', badge: completedCount },
+              { value: 'processing', label: 'In progress', badge: processingCount },
+              { value: 'pending', label: 'Pending', badge: pendingCount },
+            ]}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            variant="pills"
+            className="lg:ml-auto"
+          />
+        </div>
+      </Card>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="body-sm text-text-muted">
+          {filtered.length === projects.length
+            ? `${projects.length} ${projects.length === 1 ? 'analysis' : 'analyses'}`
+            : `${filtered.length} of ${projects.length} analyses`}
+        </p>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="text-xs font-medium link-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            Clear filters
+          </button>
+        )}
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState
-          icon={FileCode2}
-          title={projects.length === 0 ? 'No analyses yet' : 'No matches'}
-          description={
-            projects.length === 0
-              ? 'Analyze a repository to see results here.'
-              : `No analyses match "${query}" with status "${statusFilter}".`
-          }
-          action={
-            projects.length === 0 && (
+        projects.length === 0 ? (
+          <EmptyState
+            icon={FileCode2}
+            title="No analyses yet"
+            description="Analyze a repository to see results here."
+            action={
               <Link to="/repositories">
-                <Button variant="outline">Browse Repositories</Button>
+                <Button variant="outline">Browse repositories</Button>
               </Link>
-            )
-          }
-        />
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={Search}
+            title="No matching analyses"
+            description="No analyses match the current search or status filter."
+            action={
+              <Button variant="outline" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
+        )
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((p) => <AnalysisCard key={p.repository.id} project={p} />)}
+          {filtered.map((project) => (
+            <AnalysisCard key={project.repository.id} project={project} />
+          ))}
         </div>
       )}
     </div>

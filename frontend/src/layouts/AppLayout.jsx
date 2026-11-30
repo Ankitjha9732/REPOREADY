@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import { LayoutDashboard, FolderGit2, BookOpen, Target, LogOut, Menu, X } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { Avatar, Button, Dropdown } from '../components/ui';
+import { BrandMark } from '../components/brand/BrandMark';
 import { useAuth } from '../hooks/useAuth';
 
 const navItems = [
@@ -58,7 +59,7 @@ export function AppLayout() {
   const isActive = (to) => pathname === to || pathname.startsWith(`${to}/`);
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div data-theme="dark" className="flex min-h-screen flex-col bg-bg">
       <header ref={headerRef} className="sticky top-0 z-40 border-b border-border/60 bg-bg/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
           <Link
@@ -66,10 +67,7 @@ export function AppLayout() {
             className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
             aria-label="RepoReady dashboard"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
-              R
-            </span>
-            <span className="text-lg font-semibold tracking-tight text-text">RepoReady</span>
+            <BrandMark wordmarkClassName="text-lg" />
           </Link>
 
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">

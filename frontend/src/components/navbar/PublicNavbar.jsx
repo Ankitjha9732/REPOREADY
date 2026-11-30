@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import { buttonVariants } from '../ui';
+import { BrandMark } from '../brand/BrandMark';
 import { GithubIcon } from '../icons/GithubIcon';
+import { ThemeToggle } from '../theme/ThemeToggle';
 import { cn } from '../../utils/cn';
 
 const links = [
@@ -11,6 +13,8 @@ const links = [
   { id: 'features', label: 'Features' },
   { id: 'example', label: 'Example' },
 ];
+
+const FOCUSABLE = 'a[href], button:not([disabled]):not([tabindex="-1"])';
 
 export function PublicNavbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -58,9 +62,7 @@ export function PublicNavbar() {
     document.body.style.overflow = 'hidden';
 
     const panel = panelRef.current;
-    const focusables = panel
-      ? Array.from(panel.querySelectorAll('a[href], button:not([disabled])'))
-      : [];
+    const focusables = panel ? Array.from(panel.querySelectorAll(FOCUSABLE)) : [];
     focusables[0]?.focus();
 
     const onKeyDown = (event) => {
@@ -103,125 +105,135 @@ export function PublicNavbar() {
   };
 
   return (
-    <div className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-      <nav
-        aria-label="Primary"
-        className={cn(
-          'flex h-14 w-full max-w-4xl items-center gap-2 rounded-full border px-3 transition-all duration-300 sm:px-4',
-          scrolled
-            ? 'border-border/70 bg-bg/80 shadow-elevated backdrop-blur-md'
-            : 'border-transparent bg-transparent'
-        )}
-      >
-        <Link
-          to="/"
-          className="flex shrink-0 items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-          aria-label="RepoReady home"
+    <div className="fixed inset-x-0 top-4 z-50">
+      <div className="container-wide relative">
+        <nav
+          aria-label="Primary"
+          className={cn(
+            'grid h-12 w-full grid-cols-[1fr_auto_1fr] items-center rounded-full border border-border bg-bg/70 px-4 shadow-card backdrop-blur-md transition-all duration-300',
+            scrolled && 'bg-bg/85 shadow-elevated'
+          )}
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
-            R
-          </span>
-          <span className="hidden text-base font-semibold tracking-tight text-text sm:block">RepoReady</span>
-        </Link>
-
-        <div className="mx-auto hidden items-center gap-1 md:flex">
-          {links.map((link) => (
-            <a
-              key={link.id}
-              href={`#${link.id}`}
-              onClick={() => setActive(link.id)}
-              aria-current={active === link.id ? 'true' : undefined}
-              className={cn(
-                'relative rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
-                active === link.id ? 'text-text' : 'text-text-muted hover:text-text'
-              )}
-            >
-              {active === link.id && (
-                <motion.span
-                  layoutId="public-nav-active"
-                  className="absolute inset-0 rounded-full bg-brand-500/15 ring-1 ring-inset ring-brand-500/25"
-                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                />
-              )}
-              <span className="relative">{link.label}</span>
-            </a>
-          ))}
-        </div>
-
-        <div className="ml-auto hidden items-center gap-2 md:flex">
           <Link
-            to="/login"
-            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'rounded-full')}
+            to="/"
+            className="flex min-w-0 justify-self-start rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            aria-label="RepoReady home"
           >
-            Sign in
+            <BrandMark hideWordmarkOnMobile />
           </Link>
-          <Link
-            to="/login"
-            className={cn(buttonVariants({ variant: 'brand', size: 'sm' }), 'rounded-full')}
-          >
-            <GithubIcon className="h-4 w-4" aria-hidden="true" />
-            Get Started
-          </Link>
-        </div>
 
-        <button
-          ref={menuButtonRef}
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg md:hidden"
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-expanded={open}
-          aria-controls="public-mobile-menu"
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </nav>
+          <div className="hidden items-center justify-self-center gap-2 md:flex">
+            {links.map((link) => (
+              <a
+                key={link.id}
+                href={`#${link.id}`}
+                onClick={() => setActive(link.id)}
+                aria-current={active === link.id ? 'location' : undefined}
+                className={cn(
+                  'relative whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+                  active === link.id
+                    ? 'text-text'
+                    : 'text-text-muted hover:bg-bg-hover hover:text-text'
+                )}
+              >
+                {active === link.id && (
+                  <motion.span
+                    layoutId="public-nav-active"
+                    className="absolute inset-0 rounded-full bg-accent-soft ring-1 ring-inset ring-accent-ring"
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative">{link.label}</span>
+              </a>
+            ))}
+          </div>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            id="public-mobile-menu"
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu"
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-x-4 top-[4.5rem] max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-border bg-bg/95 p-3 shadow-elevated backdrop-blur-md md:hidden"
-          >
-            <div className="flex flex-col">
-              {links.map((link) => (
-                <a
-                  key={link.id}
-                  href={`#${link.id}`}
-                  onClick={closeMenu}
-                  className="rounded-xl px-3 py-3 text-sm font-medium text-text-muted transition-colors hover:bg-bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  {link.label}
-                </a>
-              ))}
-              <div className="my-2 h-px bg-border" />
+          <div className="flex items-center justify-self-end gap-2">
+            <div className="hidden items-center gap-2 md:flex">
+              <ThemeToggle />
               <Link
                 to="/login"
-                onClick={closeMenu}
-                className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'justify-start rounded-xl')}
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'sm' }),
+                  'rounded-full text-sm text-text hover:bg-bg-hover'
+                )}
               >
                 Sign in
               </Link>
               <Link
                 to="/login"
-                onClick={closeMenu}
-                className={cn(buttonVariants({ variant: 'brand', size: 'lg' }), 'mt-1 rounded-xl')}
+                className={cn(buttonVariants({ variant: 'brand', size: 'sm' }), 'rounded-full')}
               >
-                <GithubIcon className="h-5 w-5" aria-hidden="true" />
-                Get Started
+                <GithubIcon size={16} />
+                Connect GitHub
               </Link>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setOpen((value) => !value)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-bg-elevated/60 text-text transition-colors hover:bg-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg md:hidden"
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              aria-expanded={open}
+              aria-controls="public-mobile-menu"
+            >
+              {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+            </button>
+          </div>
+        </nav>
+
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              id="public-mobile-menu"
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu"
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-2 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-border bg-bg/95 p-3 shadow-elevated backdrop-blur-md md:hidden"
+            >
+              <div className="flex flex-col">
+                {links.map((link) => (
+                  <a
+                    key={link.id}
+                    href={`#${link.id}`}
+                    onClick={closeMenu}
+                    className="rounded-xl px-3 py-3 text-sm font-medium text-text-muted transition-colors hover:bg-bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+                <div className="my-2 h-px bg-border" />
+                <div className="rounded-xl border border-border/60 bg-bg-elevated/40 p-2">
+                  <ThemeToggle showLabel className="w-full justify-start" />
+                </div>
+                <div className="my-2 h-px bg-border" />
+                <Link
+                  to="/login"
+                  onClick={closeMenu}
+                  className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'justify-start rounded-xl')}
+                >
+                  Sign in
+                </Link>
+                <Link
+                  to="/login"
+                  onClick={closeMenu}
+                  className={cn(buttonVariants({ variant: 'brand', size: 'lg' }), 'mt-1 rounded-xl')}
+                >
+                  <GithubIcon size={16} />
+                  Connect GitHub
+                </Link>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

@@ -4,15 +4,16 @@ Product: AI-powered project understanding and interview prep platform
 ("Know your code before you defend it"). Tone: serious, focused,
 developer-tool. Animation must be purposeful, never decorative noise.
 
-Read `../ARCHITECTURE.md` first. The README status line is outdated, so
-trust the code and ARCHITECTURE.md. Work in `frontend/` only. Never touch
-`backend/`, API contracts, or the OAuth flow.
+Read `../ARCHITECTURE.md` and `../DESIGN.md` first. The README status is
+kept in sync, but the code remains the source of truth. Work in
+`frontend/` only. Never touch `backend/`, API contracts, or the OAuth flow.
 
 ## Stack
-React 19, Vite, JavaScript (JSX), Tailwind v4 (CSS-first, tokens in
-`src/index.css` under `@theme`), React Router v7 (code-split routes),
-TanStack Query, Framer Motion, Lucide React, axios client in
-`services/api.js`. Package manager: npm.
+React 19, Vite, **JavaScript (JSX)** — not TypeScript. Tailwind v4
+(CSS-first, tokens in `src/index.css` under `@theme`), React Router v7
+(code-split routes), TanStack Query, Framer Motion, Lucide React, axios
+client in `services/api.js`. Package manager: npm. Design rules live in
+`../DESIGN.md`.
 
 ## Existing conventions (follow them)
 - Reuse `src/components/ui/` primitives (Button, Card, Badge, Input,
@@ -65,7 +66,8 @@ Preferred source for animated and decorative UI.
 - One effect per job. If everything moves, nothing stands out.
 
 ## Workflow
-1. State which React Bits components you'll use and why, before coding.
+1. Read `../DESIGN.md`, then state which React Bits components you'll use
+   and why, before coding.
 2. Fetch source, install only missing deps, build one section at a time.
 3. Make it responsive (mobile first) and accessible (focus states, alt text).
 4. Run `npm run build && npm run lint`, fix errors, then summarize files

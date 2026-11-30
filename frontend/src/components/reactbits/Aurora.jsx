@@ -156,6 +156,21 @@ void main() {
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
+let colorProbe = null;
+const colorToRgb = color => {
+  colorProbe = colorProbe ?? document.createElement('canvas').getContext('2d');
+  if (!colorProbe) return [1, 1, 1];
+  colorProbe.fillStyle = '#ffffff';
+  colorProbe.fillStyle = String(color);
+  const value = String(colorProbe.fillStyle);
+  if (value.startsWith('#')) {
+    const hex = parseInt(value.slice(1, 7), 16);
+    return [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
+  }
+  const parts = value.match(/[\d.]+/g)?.map(Number) ?? [255, 255, 255];
+  return [parts[0] / 255, parts[1] / 255, parts[2] / 255];
+};
+
 const toOklch = rgb => {
   const [r, g, b] = rgb.map(c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
@@ -233,6 +248,10 @@ const Aurora = ({
   opacity = 1,
   lightMode = false,
   paused = false,
+  cycleColors = null,
+  cycleDuration = 36000,
+  cyclePhaseRef = null,
+  cycleTimeRef = null,
   dpr,
   className = '',
   style
@@ -241,8 +260,26 @@ const Aurora = ({
   const canvasRef = useRef(null);
   const wakeRef = useRef(null);
   const stops = (Array.isArray(colorStops) ? colorStops : []).filter(Boolean).map(String).slice(0, MAX_STOPS);
+  const cyclePalettes =
+    Array.isArray(cycleColors) && cycleColors.length > 1
+      ? cycleColors
+          .map((palette) =>
+            (Array.isArray(palette) ? palette : [])
+              .slice(0, MAX_STOPS)
+              .map((value) => toOklch(colorToRgb(String(value))))
+          )
+          .filter((palette) => palette.length >= 2)
+      : null;
   const settings = {
     stops: stops.length >= 2 ? stops : stops.length === 1 ? [stops[0], stops[0]] : ['#5227FF', '#7cff67'],
+    cycle:
+      cyclePalettes && cyclePalettes.length > 1
+        ? {
+            palettes: cyclePalettes.map(unwrapHues),
+            duration: Math.max(1000, cycleDuration),
+            phaseRef: cyclePhaseRef,
+          }
+        : null,
     amplitude: Math.max(0, amplitude),
     blend: clamp(blend, 0, 1),
     speed,
@@ -306,11 +343,13 @@ const Aurora = ({
       return rgb;
     };
     const palette = new Float32Array(MAX_STOPS * 3);
+    const cycleScratch = Array.from({ length: MAX_STOPS }, () => [0, 0, 0]);
 
     const view = { width: 1, height: 1 };
     const pointer = { x: 0, y: 0, inside: false };
     const state = {
       clock: 0,
+      cycleTime: 0,
       px: 0,
       py: 0.5,
       reach: 0,
@@ -322,7 +361,30 @@ const Aurora = ({
 
     const render = () => {
       const s = settingsRef.current;
-      unwrapHues(s.stops.map(value => toOklch(parse(value)))).forEach((stop, index) => palette.set(stop, index * 3));
+      let stopCount = s.stops.length;
+      const cycle = s.cycle;
+      if (cycle) {
+        const rawPhase = cycle.phaseRef?.current ?? state.cycleTime / cycle.duration;
+        const phase = ((rawPhase % 1) + 1) % 1;
+        const scaled = phase * (cycle.palettes.length - 1);
+        const index = Math.min(Math.floor(scaled), cycle.palettes.length - 2);
+        let t = scaled - index;
+        t = t * t * (3 - 2 * t);
+        const from = cycle.palettes[index];
+        const to = cycle.palettes[index + 1];
+        stopCount = Math.min(from.length, to.length);
+        for (let i = 0; i < stopCount; i++) {
+          let delta = to[i][2] - from[i][2];
+          while (delta > Math.PI) delta -= Math.PI * 2;
+          while (delta < -Math.PI) delta += Math.PI * 2;
+          cycleScratch[i][0] = from[i][0] + (to[i][0] - from[i][0]) * t;
+          cycleScratch[i][1] = from[i][1] + (to[i][1] - from[i][1]) * t;
+          cycleScratch[i][2] = from[i][2] + delta * t;
+          palette.set(cycleScratch[i], i * 3);
+        }
+      } else {
+        unwrapHues(s.stops.map(value => toOklch(parse(value)))).forEach((stop, index) => palette.set(stop, index * 3));
+      }
       const reveal = state.reveal;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(program.program);
@@ -330,7 +392,7 @@ const Aurora = ({
       gl.uniform2f(u.uResolution, canvas.width, canvas.height);
       gl.uniform1f(u.uTime, s.time !== undefined ? s.time * s.speed * 0.1 : state.clock);
       gl.uniform3fv(u.uStops, palette);
-      gl.uniform1i(u.uStopCount, s.stops.length);
+      gl.uniform1i(u.uStopCount, stopCount);
       gl.uniform1f(u.uAmplitude, s.amplitude);
       gl.uniform1f(u.uBlend, s.blend);
       gl.uniform1f(u.uHeight, s.height);
@@ -360,6 +422,8 @@ const Aurora = ({
       }
       const motion = reduce ? 0 : 1;
       state.clock += dt * s.speed * motion;
+      state.cycleTime += dt * 1000 * motion;
+      if (cycleTimeRef) cycleTimeRef.current = state.cycleTime;
       const engaged = s.mouseInteraction && pointer.inside && !reduce;
       const follow = 1 - Math.exp(-dt / 0.6);
       if (engaged) {
@@ -465,7 +529,7 @@ const Aurora = ({
       gl.deleteVertexArray(vao);
       if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, []);
+  }, [cycleTimeRef]);
 
   useEffect(() => {
     wakeRef.current?.();

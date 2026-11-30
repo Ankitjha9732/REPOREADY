@@ -1,32 +1,45 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
-  FileCode2,
-  AlertCircle,
   Clock,
+  FileCode2,
+  Gauge,
+  GitBranch,
+  HelpCircle,
+  Layers,
   LogOut,
+  Network,
+  Package,
+  RefreshCw,
   Search,
   ServerCrash,
-  XCircle,
-  GitBranch,
+  ShieldAlert,
   Target,
+  Workflow,
 } from 'lucide-react';
-import { Button, Card, CardHeader, CardTitle, Badge, Progress, Skeleton } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Progress,
+  Spinner,
+} from '../../components/ui';
+import CountUp from '../../components/reactbits/CountUp';
 import api from '../../services/api';
 import { cn } from '../../utils/cn';
 
-const pipelineSteps = [
-  { id: 'connected', label: 'Repository Connected', description: 'GitHub OAuth & repository access verified', icon: GitBranch },
-  { id: 'structure', label: 'Structure Analyzed', description: 'File tree, dependency graph, entry points', icon: FileCode2 },
-  { id: 'tech', label: 'Tech Stack Detected', description: 'Languages, frameworks, tools, runtime', icon: FileCode2 },
-  { id: 'architecture', label: 'Architecture Mapped', description: 'Layers, patterns, data flows, boundaries', icon: FileCode2 },
-  { id: 'files', label: 'Key Files Analyzed', description: 'Configs, schemas, routes, services, components', icon: FileCode2 },
-  { id: 'prep', label: 'Interview Prep Generated', description: 'Questions, gaps, attack points, walkthrough', icon: FileCode2 },
-  { id: 'complete', label: 'Final Report Ready', description: 'Complete technical documentation', icon: CheckCircle2 },
+const analysisCapabilities = [
+  { icon: GitBranch, label: 'Repository structure', description: 'Entry points, modules, and file layout.' },
+  { icon: Layers, label: 'Technology stack', description: 'Languages, frameworks, databases, and tooling.' },
+  { icon: Network, label: 'Architecture & data flows', description: 'Layers, boundaries, and how data moves.' },
+  { icon: ShieldAlert, label: 'Risks & knowledge gaps', description: 'Weak spots and questions you should be ready for.' },
 ];
 
 function getErrorDisplay(err) {
@@ -62,83 +75,72 @@ function getErrorDisplay(err) {
   return { message: message || err.message || 'Failed to analyze repository. Please try again later.', code };
 }
 
-function PipelineStep({
-  step,
-  status,
-  isCurrent,
-}) {
-  const Icon = step.icon;
-  const statusConfig = {
-    complete: { bg: 'bg-accent-500', border: 'border-accent-500', text: 'text-accent-500', icon: CheckCircle2 },
-    current: { bg: 'bg-brand-500', border: 'border-brand-500', text: 'text-brand-500', icon: null },
-    pending: { bg: 'bg-bg-elevated', border: 'border-border', text: 'text-text-muted', icon: null },
-    error: { bg: 'bg-danger-500', border: 'border-danger-500', text: 'text-danger-500', icon: AlertCircle },
+function getErrorPresentation(code) {
+  if (code === 'GITHUB_RATE_LIMITED') {
+    return {
+      icon: Clock,
+      title: 'Rate limit exceeded',
+      tone: 'bg-warning-500/15 text-warning-400 ring-warning-500/30',
+    };
+  }
+  if (code === 'GITHUB_AUTH_EXPIRED') {
+    return {
+      icon: LogOut,
+      title: 'Authentication expired',
+      tone: 'bg-danger-500/15 text-danger-400 ring-danger-500/30',
+    };
+  }
+  if (code === 'REPO_NOT_FOUND') {
+    return {
+      icon: Search,
+      title: 'Repository not found',
+      tone: 'bg-bg-hover text-text-muted ring-border-strong',
+    };
+  }
+  if (code === 'AI_PROVIDER_UNAVAILABLE') {
+    return {
+      icon: ServerCrash,
+      title: 'AI service unavailable',
+      tone: 'bg-brand-500/15 text-brand-300 ring-brand-500/30',
+    };
+  }
+  return {
+    icon: AlertCircle,
+    title: 'Unable to analyze repository',
+    tone: 'bg-danger-500/15 text-danger-400 ring-danger-500/30',
   };
-  const cfg = statusConfig[status];
+}
 
+function MetricCard({ label, value, hint, icon: Icon }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, x: -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.4, delay: pipelineSteps.indexOf(step) * 0.08 }}
-      className="flex items-start gap-4 relative"
-    >
-      <div className="relative flex h-12 w-12 items-center justify-center rounded-xl shrink-0 z-10 transition-all duration-300">
-        <div
-          className={cn(
-            'flex h-full w-full items-center justify-center rounded-xl border-2 transition-all duration-300',
-            cfg.bg,
-            cfg.border
-          )}
-        >
-          {status === 'current' ? (
-            <div className="h-6 w-6 animate-pulse-soft rounded-full bg-white/30" aria-hidden="true" />
-          ) : status === 'complete' ? (
-            <CheckCircle2 className="h-6 w-6 text-white" aria-hidden="true" />
-          ) : status === 'error' ? (
-            <AlertCircle className="h-6 w-6 text-white" aria-hidden="true" />
-          ) : (
-            <Icon className={cn('h-6 w-6 transition-colors', cfg.text)} aria-hidden="true" />
-          )}
-        </div>
-        {isCurrent && (
-          <motion.div
-            className="absolute -inset-1 rounded-xl border-2 border-brand-500/50"
-            animate={{ boxShadow: ['0 0 0 0 rgba(99,102,241,0.4)', '0 0 0 8px rgba(99,102,241,0)', '0 0 0 0 rgba(99,102,241,0.4)'] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            aria-hidden="true"
-          />
+    <Card variant="subtle" padding="sm" className="flex flex-col">
+      <div className="flex items-center justify-between gap-3">
+        <p className="caption text-text-subtle">{label}</p>
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400 ring-1 ring-inset ring-brand-500/20">
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </div>
+      <p className="heading-3 mt-3 font-mono tabular-nums text-text">
+        {value == null ? (
+          <span className="text-text-subtle">&mdash;</span>
+        ) : (
+          <CountUp to={value} duration={1.1} />
         )}
-      </div>
-      <div className="pt-1 flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <h4 className={cn('font-semibold transition-colors', status === 'complete' || status === 'current' ? 'text-text' : 'text-text-muted')}>
-            {step.label}
-          </h4>
-          {status === 'current' && (
-            <Badge variant="brand" size="sm">In Progress</Badge>
-          )}
-          {status === 'error' && <Badge variant="danger" size="sm">Failed</Badge>}
-        </div>
-        <p className="mt-1 text-sm text-text-muted">{step.description}</p>
-      </div>
-    </motion.div>
+      </p>
+      <p className="body-sm mt-1 text-text-subtle">{hint}</p>
+    </Card>
   );
 }
 
-function PipelineSkeleton() {
+function CoverageRow({ icon: Icon, label, value }) {
   return (
-    <div className="space-y-8">
-      {pipelineSteps.map((step, index) => (
-        <div key={step.id} className="flex items-start gap-4">
-          <Skeleton className="h-12 w-12 rounded-xl shrink-0" />
-          <div className="pt-1 flex-1 space-y-2">
-            <Skeleton className="h-5 w-3/4" />
-            <Skeleton className="h-4 w-full" />
-          </div>
-        </div>
-      ))}
-    </div>
+    <li className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+      <span className="inline-flex items-center gap-2 text-sm text-text-muted">
+        <Icon className="h-4 w-4 text-text-subtle" aria-hidden="true" />
+        {label}
+      </span>
+      <span className="font-mono text-sm tabular-nums text-text">{value}</span>
+    </li>
   );
 }
 
@@ -149,185 +151,305 @@ export function RepositoryAnalysisPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [errorInfo, setErrorInfo] = useState(null);
-  const [currentStep, setCurrentStep] = useState(0);
 
-  const loadAnalysis = async () => {
+  const loadAnalysis = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     setError(null);
     setErrorInfo(null);
-    setCurrentStep(0);
     try {
       const response = await api.post(`/api/repositories/${id}/analyze`);
       setAnalysis(response.data);
-      setCurrentStep(pipelineSteps.length - 1);
     } catch (err) {
       console.error('Failed to analyze repository:', err);
       const errorDisplay = getErrorDisplay(err);
       setError(errorDisplay.message);
       setErrorInfo(errorDisplay);
-      setCurrentStep(pipelineSteps.findIndex(s => s.id === 'error') >= 0 ? pipelineSteps.length - 1 : 0);
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     void loadAnalysis();
-  }, [id]);
+  }, [loadAnalysis]);
 
   if (loading && !analysis) {
     return (
-      <div className="min-h-[70vh] px-4 py-8 animate-fade-in">
-        <div className="max-w-4xl mx-auto">
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-text">Analyzing Repository</h1>
-              <p className="mt-1 text-sm text-text-muted">This may take a moment while we analyze the codebase.</p>
+      <div className="mx-auto max-w-3xl space-y-8 animate-fade-in">
+        <header>
+          <p className="caption text-text-subtle">Analysis</p>
+          <h1 className="heading-3 mt-1 text-text">Analyzing repository</h1>
+          <p className="body mt-1 text-text-muted">
+            Traversing the file tree, detecting technologies, and mapping the architecture.
+          </p>
+        </header>
+
+        <Card variant="default">
+          <div className="flex flex-col items-center py-2 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-500/10 ring-1 ring-inset ring-brand-500/20">
+              <Spinner size="lg" label="Analyzing repository" />
             </div>
+            <h2 className="heading-4 mt-5 text-text">Running deep analysis</h2>
+            <p className="body mt-1 max-w-md text-text-muted">
+              This usually takes under a minute. Keep this tab open while we work through the codebase.
+            </p>
           </div>
-          <Card variant="default">
-            <CardHeader>
-              <CardTitle>Analysis Progress</CardTitle>
-            </CardHeader>
-            <PipelineSkeleton />
-          </Card>
-        </div>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            {analysisCapabilities.map(({ icon: Icon, label, description }) => (
+              <div
+                key={label}
+                className="flex items-start gap-3 rounded-lg border border-border bg-bg-elevated p-3"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bg-hover text-text-subtle ring-1 ring-inset ring-border">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-medium text-text">{label}</p>
+                  <p className="body-sm text-text-subtle">{description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
       </div>
     );
   }
 
   if (error) {
-    const ErrorIcon = errorInfo?.code === 'GITHUB_RATE_LIMITED' ? Clock
-      : errorInfo?.code === 'GITHUB_AUTH_EXPIRED' ? LogOut
-      : errorInfo?.code === 'REPO_NOT_FOUND' ? Search
-      : errorInfo?.code === 'AI_PROVIDER_UNAVAILABLE' ? ServerCrash
-      : AlertCircle;
-
-    const iconBg = errorInfo?.code === 'GITHUB_RATE_LIMITED' ? 'bg-warning-500/15 text-warning-500 border-warning-500/30'
-      : errorInfo?.code === 'GITHUB_AUTH_EXPIRED' ? 'bg-danger-500/15 text-danger-500 border-danger-500/30'
-      : errorInfo?.code === 'REPO_NOT_FOUND' ? 'bg-text-muted/15 text-text-muted border-text-muted/30'
-      : errorInfo?.code === 'AI_PROVIDER_UNAVAILABLE' ? 'bg-brand-500/15 text-brand-400 border-brand-500/30'
-      : 'bg-danger-500/15 text-danger-500 border-danger-500/30';
+    const { icon: ErrorIcon, title, tone } = getErrorPresentation(errorInfo?.code);
+    const authExpired = errorInfo?.code === 'GITHUB_AUTH_EXPIRED';
 
     return (
-      <div className="min-h-[70vh] px-4 py-8 animate-fade-in">
-        <div className="max-w-2xl mx-auto">
-          <Card variant="default" className="text-center py-12">
-            <div className={cn('mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl border-2', iconBg)}>
-              <ErrorIcon className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <h2 className="text-xl font-bold tracking-tight text-text">
-              {errorInfo?.code === 'GITHUB_RATE_LIMITED' ? 'Rate limit exceeded'
-                : errorInfo?.code === 'GITHUB_AUTH_EXPIRED' ? 'Authentication expired'
-                : errorInfo?.code === 'REPO_NOT_FOUND' ? 'Repository not found'
-                : errorInfo?.code === 'AI_PROVIDER_UNAVAILABLE' ? 'AI service unavailable'
-                : 'Unable to analyze repository'}
-            </h2>
-            <p className="mt-2 text-sm text-text-muted">{error}</p>
-            <div className="mt-6 flex justify-center gap-3">
-              {errorInfo?.code === 'GITHUB_AUTH_EXPIRED' && (
-                <Button variant="outline" onClick={() => navigate('/login')}>
-                  <LogOut className="h-4 w-4 mr-2" aria-hidden="true" /> Log in again
-                </Button>
-              )}
-              {errorInfo?.code !== 'GITHUB_AUTH_EXPIRED' && (
-                <Button variant="outline" onClick={() => navigate('/repositories')}>
-                  <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" /> Back to repositories
-                </Button>
-              )}
-              <Button onClick={loadAnalysis}>Retry Analysis</Button>
-            </div>
-          </Card>
-        </div>
+      <div className="mx-auto max-w-2xl space-y-8 animate-fade-in">
+        <header>
+          <p className="caption text-text-subtle">Analysis</p>
+          <h1 className="heading-3 mt-1 text-text">Analysis couldn&rsquo;t run</h1>
+          <p className="body mt-1 text-text-muted">
+            We hit a problem while analyzing this repository.
+          </p>
+        </header>
+
+        <Card variant="default" className="text-center">
+          <div
+            className={cn(
+              'mx-auto flex h-14 w-14 items-center justify-center rounded-xl ring-1 ring-inset',
+              tone
+            )}
+          >
+            <ErrorIcon className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <h2 className="heading-4 mt-4 text-text">{title}</h2>
+          <p className="body mx-auto mt-2 max-w-md text-text-muted">{error}</p>
+          <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+            {authExpired ? (
+              <Button onClick={() => navigate('/login')}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Log in again
+              </Button>
+            ) : (
+              <Button onClick={loadAnalysis}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Retry analysis
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => navigate('/repositories')}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to repositories
+            </Button>
+          </div>
+        </Card>
       </div>
     );
   }
 
   if (!analysis) {
     return (
-      <div className="min-h-[70vh] px-4 py-8 animate-fade-in">
-        <div className="max-w-2xl mx-auto">
-          <Card variant="default" className="text-center py-12">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-bg-elevated border-2 border-border">
-              <FileCode2 className="h-7 w-7 text-text-muted" aria-hidden="true" />
-            </div>
-            <h2 className="text-xl font-bold tracking-tight text-text">No analysis data available</h2>
-            <p className="mt-2 text-sm text-text-muted">Start a new analysis from your repositories page.</p>
-            <Button variant="outline" onClick={() => navigate('/repositories')} className="mt-4">
-              <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" /> Back to repositories
+      <div className="mx-auto max-w-2xl space-y-8 animate-fade-in">
+        <header>
+          <p className="caption text-text-subtle">Analysis</p>
+          <h1 className="heading-3 mt-1 text-text">No analysis data</h1>
+        </header>
+        <EmptyState
+          icon={FileCode2}
+          title="Nothing to show yet"
+          description="Start a new analysis from your repositories page."
+          action={
+            <Button variant="outline" onClick={() => navigate('/repositories')}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to repositories
             </Button>
-          </Card>
-        </div>
+          }
+        />
       </div>
     );
   }
 
-  const repoName = analysis.repositoryName || 'Unknown';
+  const repoName = analysis.repositoryName || 'Unknown repository';
   const repoFullName = analysis.repositoryFullName || 'unknown/repo';
-  const isComplete = analysis.analysisStatus === 'completed';
-  const completedSteps = isComplete ? pipelineSteps.length : Math.min(currentStep + 1, pipelineSteps.length - 1);
+  const readiness = analysis.readinessScore ?? analysis.aiReport?.readinessScore ?? 0;
+  const technologies = analysis.technologies ?? [];
+  const dependencies = analysis.dependencies ?? [];
+  const dataFlows = analysis.dataFlows ?? [];
+  const risks = analysis.risks ?? [];
+  const knowledgeGaps = analysis.knowledgeGaps ?? [];
+  const importantFiles = analysis.importantFiles ?? [];
+  const attackPoints = analysis.attackPoints ?? [];
+  const metadata = analysis.metadata ?? {};
 
   return (
-    <div className="min-h-[70vh] px-4 py-8 animate-fade-in">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight text-text">Project Analysis: {repoName}</h1>
-            <p className="text-sm text-text-muted truncate max-w-xs">{repoFullName}</p>
-            <Badge variant={isComplete ? 'success' : 'warning'}>
-              {isComplete ? 'Analysis Complete' : 'Analyzing...'}
+    <div className="mx-auto max-w-5xl space-y-8 animate-fade-in">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <p className="caption text-text-subtle">Analysis</p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h1 className="heading-3 truncate text-text">{repoName}</h1>
+            <Badge variant="success" dot>
+              Analysis complete
             </Badge>
           </div>
-          <Button variant="outline" onClick={() => navigate('/repositories')}>
-            <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
-            Back to repositories
-          </Button>
+          <p className="body mt-1 truncate font-mono text-text-subtle">{repoFullName}</p>
         </div>
+        <Button variant="outline" onClick={() => navigate('/repositories')}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to repositories
+        </Button>
+      </header>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card variant="subtle" padding="sm" className="flex flex-col">
+          <div className="flex items-center justify-between gap-3">
+            <p className="caption text-text-subtle">Readiness</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400 ring-1 ring-inset ring-brand-500/20">
+              <Gauge className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="heading-3 mt-3 font-mono tabular-nums text-text">
+            <CountUp to={readiness} duration={1.1} suffix="%" />
+          </p>
+          <Progress
+            value={readiness}
+            size="sm"
+            tone={readiness >= 80 ? 'success' : 'brand'}
+            className="mt-2"
+            label="Readiness score"
+          />
+          <p className="body-sm mt-2 text-text-subtle">Interview readiness score</p>
+        </Card>
+        <MetricCard
+          label="Technologies"
+          value={technologies.length}
+          hint="Detected in the codebase"
+          icon={Layers}
+        />
+        <MetricCard
+          label="Dependencies"
+          value={dependencies.length}
+          hint="Across manifests and lockfiles"
+          icon={Package}
+        />
+        <MetricCard
+          label="Files analyzed"
+          value={metadata.filesAnalyzed ?? null}
+          hint={
+            metadata.filesSkipped != null
+              ? `${metadata.filesSkipped} skipped`
+              : 'Scanned during analysis'
+          }
+          icon={FileCode2}
+        />
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <Card variant="default" className="lg:col-span-2">
+          <CardHeader>
+            <div>
+              <CardTitle>Architecture overview</CardTitle>
+              <CardDescription>How the codebase is organized.</CardDescription>
+            </div>
+            <Network className="h-5 w-5 text-brand-400" aria-hidden="true" />
+          </CardHeader>
+          <p className="body whitespace-pre-line text-text-muted">
+            {analysis.architecture || 'No architecture summary was returned for this repository.'}
+          </p>
+
+          {technologies.length > 0 && (
+            <div className="mt-5">
+              <p className="caption text-text-subtle">Detected stack</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {technologies.slice(0, 12).map((tech) => (
+                  <Badge key={tech} variant="outline" size="sm">
+                    {tech}
+                  </Badge>
+                ))}
+                {technologies.length > 12 && (
+                  <Badge variant="neutral" size="sm">
+                    +{technologies.length - 12} more
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
+
+          {dataFlows.length > 0 && (
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="caption text-text-subtle">Key data flows</p>
+              <ul className="mt-2 space-y-1.5">
+                {dataFlows.slice(0, 3).map((flow, index) => (
+                  <li key={index} className="body-sm text-text-muted">
+                    {flow}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
 
         <Card variant="default">
           <CardHeader>
-            <CardTitle>Analysis Pipeline</CardTitle>
-            <div className="mt-2 flex items-center gap-4 text-sm text-text-muted">
-              <span>{completedSteps} of {pipelineSteps.length} steps completed</span>
-              <Progress value={(completedSteps / pipelineSteps.length) * 100} size="sm" showLabel className="w-48" />
+            <div>
+              <CardTitle>Coverage</CardTitle>
+              <CardDescription>What the analysis mapped.</CardDescription>
             </div>
           </CardHeader>
-          <div className="relative pl-8 border-l border-border/50">
-            {pipelineSteps.map((step, index) => {
-              let status = 'pending';
-              if (index < completedSteps) status = 'complete';
-              else if (index === completedSteps && !isComplete) status = 'current';
-              else if (error && index === completedSteps) status = 'error';
-              return (
-                <PipelineStep key={step.id} step={step} status={status} isCurrent={status === 'current'} />
-              );
-            })}
-          </div>
+          <ul className="divide-y divide-border">
+            <CoverageRow icon={Workflow} label="Data flows" value={dataFlows.length} />
+            <CoverageRow icon={ShieldAlert} label="Risks" value={risks.length} />
+            <CoverageRow icon={HelpCircle} label="Knowledge gaps" value={knowledgeGaps.length} />
+            <CoverageRow icon={FileCode2} label="Important files" value={importantFiles.length} />
+            <CoverageRow icon={Target} label="Attack points" value={attackPoints.length} />
+          </ul>
         </Card>
-
-        {isComplete && (
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            <Link to={`/repository/${id}/xray`}>
-              <Button variant="outline" fullWidth>
-                View Full Analysis
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Link>
-            <Link to={`/repository/${id}/prepare`}>
-              <Button variant="secondary" fullWidth>
-                Preparation Plan
-              </Button>
-            </Link>
-            <Link to={`/repository/${id}/defend`}>
-              <Button fullWidth>
-                <Target className="h-4 w-4 mr-2" aria-hidden="true" />
-                Mock Interview
-              </Button>
-            </Link>
-          </div>
-        )}
       </div>
+
+      <Card variant="subtle" className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
+        <div>
+          <CardTitle>Put this analysis to work</CardTitle>
+          <CardDescription className="mt-1">
+            Review the full X-Ray, build a preparation plan, or start a mock interview.
+          </CardDescription>
+        </div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link to={`/repository/${id}/xray`} className="w-full sm:w-auto">
+            <Button variant="outline" fullWidth>
+              View full X-Ray
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </Link>
+          <Link to={`/repository/${id}/prepare`} className="w-full sm:w-auto">
+            <Button variant="secondary" fullWidth>
+              Preparation plan
+            </Button>
+          </Link>
+          <Link to={`/repository/${id}/defend`} className="w-full sm:w-auto">
+            <Button fullWidth>
+              <Target className="h-4 w-4" aria-hidden="true" />
+              Mock interview
+            </Button>
+          </Link>
+        </div>
+      </Card>
     </div>
   );
 }

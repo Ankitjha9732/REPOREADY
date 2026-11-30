@@ -34,12 +34,12 @@ export const Input = forwardRef(
             aria-describedby={describedBy}
             className={cn(
               'h-10 w-full rounded-lg border bg-bg-elevated text-text placeholder:text-text-subtle',
-              'transition-all duration-200 hover:border-border-strong caret-brand-400',
-              'focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 focus:ring-offset-bg',
+              'transition-all duration-200 hover:border-border-strong caret-accent-text',
+              'focus:outline-none focus:ring-2 focus:ring-accent-ring focus:ring-offset-2 focus:ring-offset-bg',
               'disabled:cursor-not-allowed disabled:opacity-50',
               error
                 ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-500'
-                : 'border-border focus:border-brand-500',
+                : 'border-border focus:border-accent-ring',
               leadingIcon ? 'pl-10' : 'pl-4',
               trailingIcon ? 'pr-10' : 'pr-4',
               className

@@ -1,24 +1,37 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  CheckCircle2,
+  Clock,
   FolderGit2,
+  Layers,
   Lightbulb,
   Target,
   TrendingUp,
-  Clock,
-  BarChart3,
-  CheckCircle2,
 } from 'lucide-react';
-import { Button, Card, CardHeader, CardTitle, CardDescription, Badge, Progress, EmptyState, Skeleton, SkeletonCard } from '../../components/ui';
-import { cn } from '../../utils/cn';
+import {
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  SkeletonCard,
+} from '../../components/ui';
+import CountUp from '../../components/reactbits/CountUp';
+import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 
 const statusTone = {
   completed: 'success',
   processing: 'warning',
-  pending: 'default',
+  pending: 'neutral',
   failed: 'danger',
 };
 
@@ -29,126 +42,193 @@ const statusLabel = {
   failed: 'Failed',
 };
 
-function StatCard({ label, value, hint, icon }) {
-  return (
-    <Card variant="subtle" className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-text-muted">{label}</p>
-        <div className="h-10 w-10 items-center justify-center rounded-lg bg-brand-500/15 text-brand-500" aria-hidden="true">
-          {icon}
-        </div>
-      </div>
-      <div>
-        <p className="text-3xl font-bold tracking-tight text-text">{value}</p>
-      </div>
-      <p className="text-xs text-text-muted">{hint}</p>
-    </Card>
-  );
-}
-
-function ProjectCard({ project }) {
-  const { repository, analysis } = project;
-  const isComplete = analysis?.analysisStatus === 'completed';
-  const readinessScore = analysis?.aiReport?.readinessScore ?? analysis?.readinessScore ?? 0;
-
-  const formattedDate = new Date(repository.updatedAt).toLocaleDateString(undefined, {
+function formatDate(value) {
+  return new Date(value).toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
+}
 
+function StatCard({ label, value, suffix, hint, icon: Icon }) {
   return (
-    <Card variant="default" hover className="flex flex-col">
-      <div className="flex-1">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h3 className="text-base font-semibold text-text truncate">{repository.name}</h3>
-          <Badge variant={repository.visibility === 'private' ? 'neutral' : 'outline'}>
-            {repository.visibility ?? 'public'}
-          </Badge>
-        </div>
-        <p className="mb-4 line-clamp-2 text-sm text-text-muted">
-          {repository.description ?? 'No description provided.'}
-        </p>
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {repository.language && <Badge variant="default">{repository.language}</Badge>}
-          {isComplete && readinessScore > 0 && (
-            <Badge variant="brand" className="gap-1">
-              <CheckCircle2 className="h-3 w-3" />
-              {readinessScore}% ready
-            </Badge>
-          )}
-          <span className="inline-flex items-center gap-1 text-xs text-text-muted">
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            Updated {formattedDate}
-          </span>
-        </div>
-        {isComplete && (
-          <div className="mb-4">
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="text-text-muted">Readiness</span>
-              <span className="font-mono font-medium text-text">{readinessScore}%</span>
-            </div>
-            <Progress value={readinessScore} size="sm" tone={readinessScore >= 80 ? 'success' : readinessScore >= 60 ? 'warning' : 'danger'} />
-          </div>
-        )}
+    <Card variant="subtle" padding="sm" className="flex flex-col">
+      <div className="flex items-center justify-between gap-3">
+        <p className="caption text-text-subtle">{label}</p>
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400 ring-1 ring-inset ring-brand-500/20">
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
       </div>
-      <div className="mt-auto border-t border-border pt-4">
-        {isComplete ? (
-          <Link to={`/repository/${repository.id}/xray`} className="w-full">
-            <Button variant="outline" fullWidth>
-              View Analysis
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </Link>
+      <p className="heading-3 mt-3 font-mono tabular-nums text-text">
+        {value == null ? (
+          <span className="text-text-subtle">&mdash;</span>
         ) : (
-          <Link to={`/repository/${repository.id}/analyze`} className="w-full">
-            <Button fullWidth>
-              <FolderGit2 className="h-4 w-4" aria-hidden="true" />
-              Analyze Repository
-            </Button>
-          </Link>
+          <CountUp to={value} duration={1.1} suffix={suffix} />
         )}
-      </div>
+      </p>
+      <p className="body-sm mt-1 text-text-subtle">{hint}</p>
     </Card>
   );
 }
 
-function ProjectCardSkeleton() {
+function RepositoryRow({ repository, project }) {
+  const status = project?.analysis?.analysisStatus ?? 'pending';
+  const readinessScore = project?.analysis?.aiReport?.readinessScore ?? project?.analysis?.readinessScore ?? 0;
+  const isComplete = status === 'completed';
+  const href = isComplete
+    ? `/repository/${repository.id}/xray`
+    : `/repository/${repository.id}/analyze`;
+
   return (
-    <Card variant="default" className="flex flex-col">
-      <div className="flex-1 space-y-4">
-        <Skeleton className="h-5 w-3/4" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-1/2" />
-        <div className="flex gap-2">
-          <Skeleton className="h-6 w-20" />
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="h-6 w-28" />
+    <li>
+      <Link
+        to={href}
+        className="group -mx-3 flex items-center gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bg-hover text-text-subtle ring-1 ring-inset ring-border transition-colors group-hover:text-brand-300">
+          <FolderGit2 className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-medium text-text">{repository.name}</p>
+            <Badge variant={statusTone[status]} size="sm" dot>
+              {statusLabel[status]}
+            </Badge>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-subtle">
+            {repository.language && <span>{repository.language}</span>}
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              {formatDate(repository.updatedAt)}
+            </span>
+            {isComplete && readinessScore > 0 && <span>{readinessScore}% ready</span>}
+          </div>
         </div>
-      </div>
-      <div className="border-t border-border pt-4">
-        <Skeleton className="h-10 w-full" />
+        <ArrowUpRight
+          className="h-4 w-4 shrink-0 text-text-subtle opacity-0 transition-opacity group-hover:opacity-100"
+          aria-hidden="true"
+        />
+      </Link>
+    </li>
+  );
+}
+
+function NextStepCard({ step }) {
+  const Icon = step.icon;
+  return (
+    <Card
+      variant="default"
+      className="relative overflow-hidden border-brand-500/20 bg-gradient-to-br from-brand-500/[0.08] via-bg-card to-bg-card"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-brand-300 ring-1 ring-inset ring-brand-500/30">
+            <Icon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="caption text-brand-300">Next step</p>
+            <h2 className="heading-5 mt-1 text-text">{step.title}</h2>
+            <p className="body mt-1 max-w-xl text-text-muted">{step.description}</p>
+          </div>
+        </div>
+        <Link to={step.to} className="shrink-0">
+          <Button>
+            {step.cta}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Link>
       </div>
     </Card>
   );
 }
 
-function QuickActionCard({ project }) {
+function QuickActions({ projects }) {
+  const completed = projects.filter((project) => project.analysis?.analysisStatus === 'completed');
+
   return (
-    <Link to={`/repository/${project.repository.id}/defend`} className="flex items-start gap-3 rounded-lg p-3 text-text-muted transition-colors hover:bg-bg-hover hover:text-text">
-      <Target className="mt-0.5 h-5 w-5 shrink-0 text-brand-500" aria-hidden="true" />
-      <div>
-        <p className="font-medium text-text truncate">Defend {project.repository.name}</p>
-        <p className="text-xs text-text-muted">Start mock interview</p>
+    <Card variant="default">
+      <CardHeader>
+        <div>
+          <CardTitle>Quick actions</CardTitle>
+          <CardDescription>Jump into interview prep.</CardDescription>
+        </div>
+        <Lightbulb className="h-5 w-5 text-brand-400" aria-hidden="true" />
+      </CardHeader>
+      {completed.length === 0 ? (
+        <p className="body text-text-muted">Analyze a repository to unlock mock interviews.</p>
+      ) : (
+        <ul className="space-y-1">
+          {completed.slice(0, 3).map((project) => (
+            <li key={project.repository.id}>
+              <Link
+                to={`/repository/${project.repository.id}/defend`}
+                className="group -mx-3 flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-hover text-text-subtle ring-1 ring-inset ring-border transition-colors group-hover:text-brand-300">
+                  <Target className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-text">Defend {project.repository.name}</p>
+                  <p className="text-xs text-text-subtle">Mock interview</p>
+                </div>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-text-subtle transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 border-t border-border pt-4">
+        <Link
+          to="/preparation"
+          className="group inline-flex items-center gap-2 text-sm font-medium link-muted"
+        >
+          Open preparation plan
+          <ArrowRight
+            className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
       </div>
-    </Link>
+    </Card>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-8 animate-fade-in">
+      <div>
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="mt-3 h-8 w-64" />
+        <Skeleton className="mt-2 h-4 w-80 max-w-full" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
+          <Skeleton key={i} className="h-32" />
+        ))}
+      </div>
+      <Skeleton className="h-28" />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <SkeletonCard className="h-72" />
+        </div>
+        <SkeletonCard className="h-72" />
+      </div>
+    </div>
   );
 }
 
 export function Dashboard() {
-  const [projects, setProjects] = useState([]);
+  const { user } = useAuth();
 
-  const { data: repositories = [], isLoading: reposLoading } = useQuery({
+  const {
+    data: repositories = [],
+    isLoading: reposLoading,
+    isError: reposError,
+    refetch: refetchRepositories,
+  } = useQuery({
     queryKey: ['repositories'],
     queryFn: async () => {
       const res = await api.get('/api/repositories');
@@ -174,10 +254,7 @@ export function Dashboard() {
     enabled: repositories.length > 0,
   });
 
-  useEffect(() => {
-    if (analysesData) setProjects(analysesData);
-  }, [analysesData]);
-
+  const projects = analysesData ?? [];
   const loading = reposLoading || analysesLoading;
 
   const completedCount = projects.filter((p) => p.analysis?.analysisStatus === 'completed').length;
@@ -187,37 +264,69 @@ export function Dashboard() {
     ? Math.round(projects.filter(p => p.analysis?.analysisStatus === 'completed').reduce((sum, p) => sum + (p.analysis?.aiReport?.readinessScore ?? p.analysis?.readinessScore ?? 0), 0) / completedCount)
     : 0;
 
-  if (loading) {
+  const projectById = new Map(projects.map((project) => [project.repository.id, project]));
+  const recentRepositories = [...repositories]
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+    .slice(0, 5);
+  const completedProjects = projects.filter((p) => p.analysis?.analysisStatus === 'completed');
+  const firstRepository = recentRepositories[0] ?? repositories[0];
+
+  const nextStep = repositories.length === 0
+    ? {
+        icon: FolderGit2,
+        title: 'Connect your repositories',
+        description: 'Sync your GitHub account to see your projects and start understanding your code.',
+        to: '/repositories',
+        cta: 'Browse repositories',
+      }
+    : completedProjects.length === 0
+      ? {
+          icon: BarChart3,
+          title: `Analyze ${firstRepository?.name ?? 'your first repository'}`,
+          description: 'Run a deep analysis to map the architecture, dependencies, and interview talking points.',
+          to: `/repository/${firstRepository?.id}/analyze`,
+          cta: 'Start analysis',
+        }
+      : {
+          icon: Target,
+          title: `Defend ${completedProjects[0].repository.name}`,
+          description: 'Practice explaining your architecture and trade-offs with a mock interview.',
+          to: `/repository/${completedProjects[0].repository.id}/defend`,
+          cta: 'Start mock interview',
+        };
+
+  if (reposError) {
     return (
       <div className="space-y-8 animate-fade-in">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">Welcome back</h1>
-            <p className="mt-1 text-sm text-text-muted">Loading your dashboard&hellip;</p>
-          </div>
+        <div>
+          <p className="caption text-text-subtle">Overview</p>
+          <h1 className="heading-3 mt-1 text-text">Welcome back</h1>
+          <p className="body mt-1 text-text-muted">Track analysis coverage and jump into your next defense.</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <Skeleton className="h-20" />
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <SkeletonCard className="h-64" />
-          </div>
-          <SkeletonCard className="h-64" />
-        </div>
+        <ErrorState
+          title="Couldn't load your dashboard"
+          message="We couldn't fetch your repositories. Check your connection and try again."
+          onRetry={() => refetchRepositories()}
+        />
       </div>
     );
   }
 
+  if (loading) {
+    return <DashboardSkeleton />;
+  }
+
   return (
     <div className="space-y-8 animate-fade-in">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">Welcome back</h1>
-          <p className="mt-1 text-sm text-text-muted">Continue building your understanding and interview readiness.</p>
+          <p className="caption text-text-subtle">Overview</p>
+          <h1 className="heading-3 mt-1 text-text">
+            {user?.username ? `Welcome back, ${user.username}` : 'Welcome back'}
+          </h1>
+          <p className="body mt-1 text-text-muted">
+            Track analysis coverage and jump into your next defense.
+          </p>
         </div>
         <Link to="/repositories" className="inline-flex items-center gap-2">
           <Button variant="secondary">
@@ -225,48 +334,52 @@ export function Dashboard() {
             Manage repositories
           </Button>
         </Link>
-      </div>
+      </header>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Projects Analyzed"
-          value={String(completedCount)}
-          hint="across your repositories"
-          icon={<BarChart3 className="h-5 w-5" />}
+          label="Projects analyzed"
+          value={completedCount}
+          hint="Completed analyses"
+          icon={BarChart3}
         />
         <StatCard
           label="Technologies"
-          value={String(totalTech)}
-          hint="detected across projects"
-          icon={<CheckCircle2 className="h-5 w-5" />}
+          value={totalTech}
+          hint="Detected in analyses"
+          icon={Layers}
         />
         <StatCard
           label="Dependencies"
-          value={String(totalDeps)}
-          hint="identified"
-          icon={<FolderGit2 className="h-5 w-5" />}
+          value={totalDeps}
+          hint="Identified across projects"
+          icon={FolderGit2}
         />
         <StatCard
-          label="Avg Readiness"
-          value={completedCount > 0 ? `${avgReadiness}%` : '—'}
-          hint={completedCount > 0 ? 'interview readiness score' : 'analyze a project first'}
-          icon={<TrendingUp className="h-5 w-5" />}
+          label="Avg readiness"
+          value={completedCount > 0 ? avgReadiness : null}
+          suffix="%"
+          hint={completedCount > 0 ? 'Mean interview readiness' : 'Analyze a project first'}
+          icon={TrendingUp}
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <NextStepCard step={nextStep} />
+
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card variant="default" className="lg:col-span-2">
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Your Projects</CardTitle>
-                <CardDescription>Analysis status and readiness at a glance.</CardDescription>
-              </div>
-              <TrendingUp className="h-5 w-5 text-brand-500" aria-hidden="true" />
+            <div>
+              <CardTitle>Recent repositories</CardTitle>
+              <CardDescription>Analysis status across your latest projects.</CardDescription>
             </div>
+            <Link to="/repositories" className="shrink-0 text-xs font-medium link-muted">
+              View all
+            </Link>
           </CardHeader>
-          {projects.length === 0 ? (
+          {recentRepositories.length === 0 ? (
             <EmptyState
+              size="sm"
               icon={FolderGit2}
               title="No repositories yet"
               description="Connect your GitHub repositories to start analyzing your projects."
@@ -278,77 +391,41 @@ export function Dashboard() {
             />
           ) : (
             <ul className="divide-y divide-border">
-              {projects.map((p) => (
-                <li key={p.repository.id} className="flex items-center justify-between gap-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate font-medium text-text">{p.repository.name}</p>
-                      <Badge variant={statusTone[p.analysis?.analysisStatus ?? 'pending']}>
-                        {statusLabel[p.analysis?.analysisStatus ?? 'pending']}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 flex flex-wrap gap-1">
-                      {(p.analysis?.technologies ?? []).slice(0, 4).map((tech) => (
-                        <Badge key={tech} variant="outline" size="sm">{tech}</Badge>
-                      ))}
-                    </p>
-                  </div>
-                  <div className="shrink-0">
-                    {p.analysis ? (
-                      <Link to={`/repository/${p.repository.id}/xray`}>
-                        <Button variant="outline" size="sm">View Analysis</Button>
-                      </Link>
-                    ) : (
-                      <Link to={`/repository/${p.repository.id}/analyze`}>
-                        <Button size="sm">Analyze</Button>
-                      </Link>
-                    )}
-                  </div>
-                </li>
+              {recentRepositories.map((repository) => (
+                <RepositoryRow
+                  key={repository.id}
+                  repository={repository}
+                  project={projectById.get(repository.id)}
+                />
               ))}
             </ul>
           )}
         </Card>
 
-        <Card variant="default">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Quick Actions</CardTitle>
-                <CardDescription>Jump straight to interview prep.</CardDescription>
-              </div>
-              <Lightbulb className="h-5 w-5 text-warning-500" aria-hidden="true" />
-            </div>
-          </CardHeader>
-          <div className="space-y-3">
-            {projects.filter((p) => p.analysis?.analysisStatus === 'completed').slice(0, 3).map((p) => (
-              <QuickActionCard key={p.repository.id} project={p} />
-            ))}
-            {projects.filter((p) => p.analysis?.analysisStatus === 'completed').length === 0 && (
-              <p className="text-sm text-text-muted text-center py-4">Analyze a repository first to start interview preparation.</p>
-            )}
-          </div>
-        </Card>
+        <QuickActions projects={projects} />
       </div>
 
-      <Card variant="subtle" className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <CardTitle>Continue Preparation</CardTitle>
-          <CardDescription className="mt-1">Your next best step: pick a project and start your defense.</CardDescription>
-        </div>
-        {projects.filter((p) => p.analysis?.analysisStatus === 'completed').length > 0 ? (
-          <Link to={`/repository/${projects.find((p) => p.analysis?.analysisStatus === 'completed').repository.id}/defend`}>
-            <Button>
-              Start Mock Interview
+      {completedCount > 0 && (
+        <Card variant="subtle" className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400 ring-1 ring-inset ring-brand-500/20">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <CardTitle>Keep the momentum going</CardTitle>
+              <CardDescription className="mt-1">
+                You have {completedCount} analyzed {completedCount === 1 ? 'project' : 'projects'} ready to practice.
+              </CardDescription>
+            </div>
+          </div>
+          <Link to={`/repository/${completedProjects[0].repository.id}/defend`}>
+            <Button variant="outline">
+              Practice now
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </Link>
-        ) : (
-          <Link to="/repositories">
-            <Button>Analyze a Repository <ArrowRight className="h-4 w-4" aria-hidden="true" /></Button>
-          </Link>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

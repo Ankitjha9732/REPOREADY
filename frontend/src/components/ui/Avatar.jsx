@@ -21,12 +21,10 @@ function getInitials(name) {
 function getColorFromName(name) {
   const colors = [
     'bg-brand-500',
-    'bg-accent-500',
-    'bg-warning-500',
-    'bg-danger-500',
-    'bg-brand-400',
     'bg-brand-600',
-    'bg-brand-300',
+    'bg-brand-700',
+    'bg-brand-800',
+    'bg-brand-900',
     'bg-text-subtle',
   ];
   let hash = 0;

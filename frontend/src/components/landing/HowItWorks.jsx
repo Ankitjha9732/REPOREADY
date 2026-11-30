@@ -7,24 +7,23 @@ const steps = [
   {
     icon: GithubIcon,
     title: 'Connect repo',
-    description: 'Securely link the GitHub repository you built. RepoReady reads your actual codebase.',
+    description: 'Link the GitHub repo you built. RepoReady reads your actual code.',
   },
   {
     icon: GitBranch,
     title: 'X-Ray analysis',
-    description:
-      'Structure, stack, architecture, key files, APIs, data flow, and interview prep become one code-grounded report.',
+    description: 'See structure, stack, key files, data flow, and what to review.',
   },
   {
     icon: Target,
     title: 'Defend it',
-    description: 'Practice with adaptive interview questions that target exactly what you still do not understand.',
+    description: 'Practice with questions about what you still do not understand.',
   },
 ];
 
 function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-4 py-24 bg-bg-elevated/30" aria-labelledby="how-it-works-heading">
+    <section id="how-it-works" className="scroll-mt-4 py-24 sm:py-32 bg-bg-elevated/30" aria-labelledby="how-it-works-heading">
       <div className="container-wide">
         <Reveal>
           <div className="mx-auto max-w-3xl text-center">
@@ -34,8 +33,8 @@ function HowItWorks() {
             <h2 id="how-it-works-heading" className="heading-2 text-text">
               Three steps from code to confidence
             </h2>
-            <p className="mt-4 text-lg text-text-muted">
-              No fluff. Just a clearer understanding of the repository you already built.
+            <p className="body-copy mx-auto mt-4 text-lg">
+              A clearer understanding of the repo you already built.
             </p>
           </div>
         </Reveal>

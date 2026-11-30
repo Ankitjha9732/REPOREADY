@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '../../utils/cn';
 
 export const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors whitespace-nowrap',
+  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs font-medium transition-colors whitespace-nowrap',
   {
     variants: {
       variant: {
@@ -12,7 +12,7 @@ export const badgeVariants = cva(
         danger: 'bg-danger-500/15 text-danger-400 border border-danger-500/30',
         neutral: 'bg-bg-hover text-text-muted border border-border',
         outline: 'bg-transparent text-text-muted border border-border',
-        brand: 'bg-brand-600 text-white',
+        brand: 'bg-accent-solid text-accent-on-solid',
         accent: 'bg-accent-600 text-white',
       },
       size: {

@@ -1,24 +1,38 @@
-import { useEffect, useState, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Send, CheckCircle, XCircle, Lightbulb, ArrowRight, Bot, Target, AlertTriangle, RefreshCw, BookOpen, Layers, Code2, Zap, Target as TargetIcon } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Bot,
+  CheckCircle2,
+  Code2,
+  Layers,
+  Lightbulb,
+  RefreshCw,
+  Send,
+  Target,
+  Zap,
+} from 'lucide-react';
 import api from '../../services/api';
 import {
+  Badge,
   Button,
   Card,
-  CardHeader,
-  CardTitle,
-  PageLoader,
+  EmptyState,
   ErrorState,
-  Badge,
+  PageLoader,
   Progress,
   Textarea,
 } from '../../components/ui';
-import { cn } from '../../utils/cn';
+import CountUp from '../../components/reactbits/CountUp';
 
 const categoryIconMap = {
   fundamentals: BookOpen,
-  'project-understanding': TargetIcon,
+  'project-understanding': Target,
+  'project-overview': Target,
   architecture: Layers,
   code: Code2,
   'technical-decisions': Lightbulb,
@@ -27,74 +41,69 @@ const categoryIconMap = {
   'follow-up': RefreshCw,
 };
 
-function ScoreBreakdown({ evaluations }) {
-  if (evaluations.length === 0) return null;
+const clampScore = (value) => Math.min(100, Math.max(0, Number(value) || 0));
+const categoryLabel = (value) =>
+  typeof value === 'string' && value ? value.replace(/-/g, ' ') : 'general';
 
-  const avgScore = Math.round(evaluations.reduce((sum, e) => sum + e.score, 0) / evaluations.length);
-
-  return (
-    <Card variant="subtle">
-      <CardHeader>
-        <CardTitle>Score Breakdown</CardTitle>
-      </CardHeader>
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-text-muted">Average Score</span>
-          <span className="text-xl font-bold text-text">{avgScore}%</span>
-        </div>
-        <Progress value={avgScore} tone={avgScore >= 70 ? 'success' : avgScore >= 50 ? 'warning' : 'danger'} size="md" />
-      </div>
-    </Card>
-  );
-}
-
-function QuestionCard({ question, onAnswerChange, onSubmit, answer, evaluating, disabled }) {
-  const CategoryIcon = categoryIconMap[question.category] || BookOpen;
+function QuestionCard({ question, answer, onAnswerChange, onSubmit, evaluating, error }) {
+  const CategoryIcon = categoryIconMap[question.category] ?? BookOpen;
+  const difficulty = Number(question.difficulty);
+  const context = typeof question.context === 'string' ? question.context.trim() : '';
 
   return (
-    <Card variant="elevated">
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          <Badge variant="brand" size="sm">
-            <CategoryIcon className="h-3 w-3 mr-1" />
-            {question.category.replace('-', ' ')}
+    <Card variant="elevated" className="animate-fade-in">
+      <div className="space-y-6 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" size="sm">
+            <CategoryIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            {categoryLabel(question.category)}
           </Badge>
-          <Badge variant="outline" size="sm">Difficulty {question.difficulty}/5</Badge>
+          {Number.isFinite(difficulty) && (
+            <Badge variant="neutral" size="sm">Difficulty {difficulty}/5</Badge>
+          )}
         </div>
-        <CardTitle className="text-base">{question.question}</CardTitle>
-        {question.context && (
-          <div className="mt-2 flex items-center gap-2 text-xs text-text-muted">
-            <Lightbulb className="h-3.5 w-3.5" />
-            <span>{question.context}</span>
+
+        <div>
+          <h2 className="heading-4 text-text">{question.question}</h2>
+          {context && (
+            <p className="body mt-2 flex items-start gap-2 text-text-muted">
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" />
+              {context}
+            </p>
+          )}
+        </div>
+
+        <Textarea
+          label="Your answer"
+          value={answer}
+          onChange={(event) => onAnswerChange(event.target.value)}
+          placeholder="Type your answer here…"
+          rows={7}
+          disabled={evaluating}
+          hint="Reference real files, decisions, and trade-offs from your project."
+        />
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-danger-500/30 bg-danger-500/10 p-3"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text--400" aria-hidden="true" />
+            <p className="body-sm flex-1 text-text">{error}</p>
+            <Button variant="ghost" size="sm" onClick={onSubmit}>
+              Retry
+            </Button>
           </div>
         )}
-      </CardHeader>
-      <div className="p-4 pt-0">
-        <Textarea
-          value={answer}
-          onChange={(e) => onAnswerChange(e.target.value)}
-          placeholder="Type your answer here&hellip;"
-          rows={6}
-          disabled={disabled || evaluating}
-          className="font-mono text-sm"
-        />
-        <div className="mt-4 flex justify-end">
+
+        <div className="flex justify-end">
           <Button
             onClick={onSubmit}
-            disabled={!answer.trim() || evaluating || disabled}
-            size="lg"
+            isLoading={evaluating}
+            disabled={!answer.trim() || evaluating}
           >
-            {evaluating ? (
-              <>
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                Evaluating&hellip;
-              </>
-            ) : (
-              <>
-                <Send className="h-4 w-4" />
-                Submit Answer
-              </>
-            )}
+            <Send className="h-4 w-4" aria-hidden="true" />
+            Submit answer
           </Button>
         </div>
       </div>
@@ -103,187 +112,142 @@ function QuestionCard({ question, onAnswerChange, onSubmit, answer, evaluating, 
 }
 
 function EvaluationCard({ evaluation, onNext, isLast }) {
+  const score = clampScore(evaluation.score);
+  const fields = [
+    { label: 'Feedback', value: evaluation.feedback },
+    { label: 'Suggested answer', value: evaluation.correctAnswer },
+    { label: 'What this tests', value: evaluation.whatTested },
+    { label: 'How to answer', value: evaluation.howToAnswer },
+    { label: 'Possible follow-up', value: evaluation.followUp },
+  ].filter((field) => typeof field.value === 'string' && field.value.trim());
+
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -20 }}
-        transition={{ duration: 0.3 }}
-        className="space-y-4"
-      >
-        <Card variant={evaluation.score >= 70 ? 'default' : evaluation.score >= 50 ? 'default' : 'default'} className={cn(
-          'border-l-4',
-          evaluation.score >= 70 && 'border-accent-500',
-          evaluation.score >= 50 && evaluation.score < 70 && 'border-warning-500',
-          evaluation.score < 50 && 'border-danger-500'
-        )}>
-          <div className="p-4">
-            <div className="flex items-start gap-3">
-              {evaluation.score >= 70 ? (
-                <CheckCircle className="mt-0.5 h-6 w-6 shrink-0 text-accent-500" />
-              ) : (
-                <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-danger-500" />
-              )}
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg font-bold text-text">Score: {evaluation.score}%</span>
-                  <Badge variant={
-                    evaluation.score >= 70 ? 'success' :
-                    evaluation.score >= 50 ? 'warning' : 'danger'
-                  } size="sm">
-                    {evaluation.score >= 70 ? 'Strong' : evaluation.score >= 50 ? 'Partial' : 'Needs Work'}
-                  </Badge>
-                </div>
-                <p className="mt-2 text-text-muted">{evaluation.feedback}</p>
-              </div>
-            </div>
-
-            {evaluation.correctAnswer && (
-              <div className="mt-4 rounded-lg bg-accent-500/10 p-4 border border-accent-500/20">
-                <div className="mb-2 flex items-center gap-2 text-sm font-medium text-accent-400">
-                  <Lightbulb className="h-4 w-4" />
-                  <span>Suggested Answer</span>
-                </div>
-                <p className="text-sm text-accent-300 font-mono">{evaluation.correctAnswer}</p>
-              </div>
-            )}
-
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {evaluation.whatTested && (
-                <div className="rounded-lg bg-brand-500/10 p-3 border border-brand-500/20">
-                  <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-brand-400">
-                    <Target className="h-3.5 w-3.5" />
-                    <span>What Interviewer Tests</span>
-                  </div>
-                  <p className="text-sm text-brand-300">{evaluation.whatTested}</p>
-                </div>
-              )}
-              {evaluation.howToAnswer && (
-                <div className="rounded-lg bg-warning-500/10 p-3 border border-warning-500/20">
-                  <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-warning-400">
-                    <CheckCircle className="h-3.5 w-3.5" />
-                    <span>How to Answer</span>
-                  </div>
-                  <p className="text-sm text-warning-300">{evaluation.howToAnswer}</p>
-                </div>
-              )}
-            </div>
-
-            {evaluation.followUp && (
-              <div className="mt-4 rounded-lg bg-brand-500/10 p-3 border border-brand-500/20">
-                <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-brand-400">
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Possible Follow-up</span>
-                </div>
-                <p className="text-sm text-brand-300">{evaluation.followUp}</p>
-              </div>
-            )}
+    <Card variant="default" className="animate-fade-in">
+      <div className="space-y-5 p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400 ring-1 ring-inset ring-brand-500/20">
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="caption text-text-subtle">Answer evaluated</p>
+            <h2 className="heading-4 mt-1 text-text">Score {score}%</h2>
           </div>
-        </Card>
+        </div>
 
-        <Button onClick={onNext} size="lg" fullWidth className="mt-4">
-          {isLast ? 'View Results' : 'Next Question'}
-          <ArrowRight className="h-4 w-4" />
+        <Progress value={score} size="sm" label="Answer score" />
+
+        {fields.length > 0 && (
+          <div className="divide-y divide-border">
+            {fields.map((field) => (
+              <div key={field.label} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                <p className="caption text-text-subtle">{field.label}</p>
+                <p className="body whitespace-pre-line text-text-muted">{field.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Button onClick={onNext} fullWidth>
+          {isLast ? 'View results' : 'Next question'}
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
-      </motion.div>
-    </AnimatePresence>
+      </div>
+    </Card>
   );
 }
 
 function ResultsView({ interview, onRestart, onBack }) {
-  const avgScore = interview.totalAnswered > 0
-    ? Math.round(interview.score / interview.totalAnswered)
-    : 0;
-
-  const evaluations = interview.answers.map(a => a.evaluation);
+  const total = interview.questions.length;
+  const answered = interview.totalAnswered;
+  const average = answered > 0 ? Math.round(interview.score / answered) : 0;
+  const score = clampScore(average);
 
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -20 }}
-        transition={{ duration: 0.3 }}
-        className="space-y-6"
-      >
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-text">Interview Complete</h1>
-          <p className="mt-2 text-sm text-text-muted">Here&apos;s how you did</p>
-        </div>
+    <div className="space-y-6 animate-fade-in">
+      <div className="text-center">
+        <p className="caption text-text-subtle">Session complete</p>
+        <h2 className="heading-3 mt-1 text-text">Your results</h2>
+        <p className="body mt-1 text-text-muted">
+          You answered {answered} of {total} questions.
+        </p>
+      </div>
 
-        <Card variant="elevated">
-          <CardHeader>
-            <CardTitle>Your Score</CardTitle>
-          </CardHeader>
-          <div className="space-y-4">
-            <div className="text-center">
-              <div className="relative h-32 w-32 mx-auto">
-                <svg className="h-full w-full -rotate-90" aria-hidden="true" focusable="false">
-                  <circle cx="64" cy="64" r="58" className="text-border" stroke="currentColor" strokeWidth="8" fill="none" />
-                  <circle
-                    cx="64"
-                    cy="64"
-                    r="58"
-                    className={cn(
-                      'transition-all duration-1000',
-                      avgScore >= 70 ? 'text-accent-500' : avgScore >= 50 ? 'text-warning-500' : 'text-danger-500'
-                    )}
-                    stroke="currentColor"
-                    strokeWidth="8"
-                    strokeDasharray={364}
-                    strokeDashoffset={364 * (1 - avgScore / 100)}
-                    strokeLinecap="round"
-                    fill="none"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-4xl font-bold text-text">{avgScore}%</span>
-                </div>
-              </div>
-              <p className="mt-4 text-sm text-text-muted">Based on {interview.totalAnswered} questions</p>
-              <p className={cn('mt-2 font-medium', avgScore >= 70 ? 'text-accent-400' : avgScore >= 50 ? 'text-warning-400' : 'text-danger-400')}>
-                {avgScore >= 70 ? 'Excellent — Interview Ready' : avgScore >= 50 ? 'Good — Needs Polish' : 'Needs Significant Preparation'}
-              </p>
+      <Card variant="elevated">
+        <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+          <div>
+            <p className="caption text-text-subtle">Average score</p>
+            <p className="heading-2 mt-1 font-mono tabular-nums text-text">
+              <CountUp to={score} duration={1} suffix="%" />
+            </p>
+            <p className="body-sm mt-1 text-text-subtle">Based on {answered} answers</p>
+          </div>
+          <div className="relative h-28 w-28 shrink-0">
+            <svg className="h-full w-full -rotate-90" aria-hidden="true" focusable="false">
+              <circle
+                cx="56"
+                cy="56"
+                r="50"
+                className="text-bg-hover"
+                stroke="currentColor"
+                strokeWidth="8"
+                fill="none"
+              />
+              <circle
+                cx="56"
+                cy="56"
+                r="50"
+                className="text-brand-500"
+                stroke="currentColor"
+                strokeWidth="8"
+                strokeDasharray={314}
+                strokeDashoffset={314 * (1 - score / 100)}
+                strokeLinecap="round"
+                fill="none"
+                style={{ transition: 'stroke-dashoffset 1s ease-out' }}
+              />
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="heading-5 font-mono tabular-nums text-text">{score}%</span>
             </div>
           </div>
-        </Card>
-
-        <ScoreBreakdown evaluations={evaluations} />
-
-        <Card variant="default">
-          <CardHeader>
-            <CardTitle>Question Review</CardTitle>
-          </CardHeader>
-          <div className="space-y-4">
-            {interview.answers.map((a, i) => (
-              <div key={i} className="rounded-lg border border-border p-4">
-                <div className="mb-2 flex items-start justify-between gap-2">
-                  <p className="text-sm font-medium text-text">{a.question}</p>
-                  <Badge variant={a.evaluation.score >= 70 ? 'success' : a.evaluation.score >= 50 ? 'warning' : 'danger'}>
-                    {a.evaluation.score}%
-                  </Badge>
-                </div>
-                <p className="mb-2 text-xs text-text-muted">Your answer: {a.answer}</p>
-                <p className="text-xs text-text-muted">{a.evaluation.feedback}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <div className="flex justify-center gap-3">
-          <Link to={`/repository/${interview.answers[0]?.question ? '' : ''}`} onClick={onBack}>
-            <Button variant="outline" onClick={onBack}>
-              <ArrowLeft className="h-4 w-4 mr-2" /> Back to X-Ray
-            </Button>
-          </Link>
-          <Button onClick={onRestart} size="lg">
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Try Again
-          </Button>
         </div>
-      </motion.div>
-    </AnimatePresence>
+      </Card>
+
+      <Card variant="default">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="heading-5 text-text">Question review</h3>
+          <Badge variant="outline" size="sm">{answered} answered</Badge>
+        </div>
+        <ul className="mt-4 divide-y divide-border">
+          {interview.answers.map((item, index) => (
+            <li key={index} className="space-y-2 py-4 first:pt-0 last:pb-0">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-medium text-text">{item.question}</p>
+                <Badge variant="brand" size="sm">{clampScore(item.evaluation?.score)}%</Badge>
+              </div>
+              <div className="rounded-lg bg-bg-elevated p-3">
+                <p className="caption text-text-subtle">Your answer</p>
+                <p className="body mt-1 whitespace-pre-line text-text-muted">{item.answer}</p>
+              </div>
+              {item.evaluation?.feedback && (
+                <p className="body text-text-muted">{item.evaluation.feedback}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <div className="flex flex-col justify-center gap-3 sm:flex-row">
+        <Button variant="outline" onClick={onBack}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to X-Ray
+        </Button>
+        <Button onClick={onRestart}>
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          Try again
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -296,60 +260,68 @@ export function InterviewPage() {
   const [answer, setAnswer] = useState('');
   const [evaluating, setEvaluating] = useState(false);
   const [currentEvaluation, setCurrentEvaluation] = useState(null);
+  const [evaluationError, setEvaluationError] = useState(null);
   const [isComplete, setIsComplete] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!id) return;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await api.get(`/api/repositories/${id}/analysis`);
-        if (res.data.analysisStatus !== 'completed') {
-          setError('Repository must be analyzed before starting interview defense.');
-          return;
-        }
-        const qRes = await api.post(`/api/interview/${id}/questions`, {
-          category: 'project-overview',
-          count: 10,
-        });
-        setInterview({
-          questions: qRes.data.questions,
-          currentIndex: 0,
-          answers: [],
-          score: 0,
-          totalAnswered: 0,
-        });
-      } catch {
-        setError('Unable to start interview defense. Try again later.');
-      } finally {
-        setLoading(false);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get(`/api/repositories/${id}/analysis`);
+      if (res.data.analysisStatus !== 'completed') {
+        setError('Repository must be analyzed before starting interview defense.');
+        return;
       }
-    };
-    void load();
+      const qRes = await api.post(`/api/interview/${id}/questions`, {
+        category: 'project-overview',
+        count: 10,
+      });
+      setInterview({
+        questions: qRes.data.questions ?? [],
+        currentIndex: 0,
+        answers: [],
+        score: 0,
+        totalAnswered: 0,
+      });
+      setAnswer('');
+      setCurrentEvaluation(null);
+      setEvaluationError(null);
+      setIsComplete(false);
+    } catch {
+      setError('Unable to start interview defense. Try again later.');
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
 
-  const submitAnswer = useCallback(async (answerText) => {
-    if (!answerText.trim() || !interview || evaluating) return;
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const goBack = useCallback(() => {
+    navigate(`/repository/${id}/xray`);
+  }, [id, navigate]);
+
+  const submitAnswer = useCallback(async () => {
+    const text = answer.trim();
+    if (!text || !interview || evaluating) return;
     setEvaluating(true);
+    setEvaluationError(null);
     try {
       const res = await api.post(`/api/interview/${id}/evaluate`, {
         question: interview.questions[interview.currentIndex]?.question,
-        answer: answerText.trim(),
+        answer: text,
         category: interview.questions[interview.currentIndex]?.category,
         technologies: [],
       });
       setCurrentEvaluation(res.data);
     } catch {
-      setCurrentEvaluation({
-        score: 50,
-        feedback: 'Unable to evaluate answer. Moving to next question.',
-        whatTested: 'Error in evaluation',
-        howToAnswer: 'Try to provide more specific technical details from your codebase.',
-      });
+      setEvaluationError("We couldn't evaluate this answer. Check your connection and try again.");
     } finally {
       setEvaluating(false);
     }
-  }, [interview, evaluating, id]);
+  }, [answer, interview, evaluating, id]);
 
   const nextQuestion = useCallback(() => {
     if (!interview || !currentEvaluation) return;
@@ -363,22 +335,16 @@ export function InterviewPage() {
           evaluation: currentEvaluation,
         },
       ],
-      score: interview.score + currentEvaluation.score,
+      score: interview.score + clampScore(currentEvaluation.score),
       totalAnswered: interview.totalAnswered + 1,
       currentIndex: interview.currentIndex + 1,
     };
     setInterview(updated);
     setAnswer('');
     setCurrentEvaluation(null);
-
-    if (updated.currentIndex >= updated.questions.length) {
-      setIsComplete(true);
-    }
+    setEvaluationError(null);
+    setIsComplete(updated.currentIndex >= updated.questions.length);
   }, [interview, currentEvaluation, answer]);
-
-  const handleAnswerChange = (value) => {
-    setAnswer(value);
-  };
 
   const restartInterview = () => {
     setInterview({
@@ -388,56 +354,78 @@ export function InterviewPage() {
       score: 0,
       totalAnswered: 0,
     });
+    setAnswer('');
+    setCurrentEvaluation(null);
+    setEvaluationError(null);
     setIsComplete(false);
   };
 
-  const goBack = () => {
-    navigate(`/repository/${id}/xray`);
-  };
+  if (loading) return <PageLoader label="Starting interview defense…" />;
 
-  if (loading) return <PageLoader label="Starting interview defense&hellip;" />;
   if (error) {
     return (
       <ErrorState
         title="Unable to start interview"
         message={error}
+        onRetry={() => void load()}
         action={
           <Button variant="outline" onClick={goBack}>
-            <ArrowLeft className="h-4 w-4 mr-2" /> Back to X-Ray
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to X-Ray
           </Button>
         }
       />
     );
   }
+
   if (!interview) return null;
 
-  const currentQ = interview.questions[interview.currentIndex];
-  const avgScore = interview.totalAnswered > 0
-    ? Math.round(interview.score / interview.totalAnswered)
-    : 0;
+  if (interview.questions.length === 0) {
+    return (
+      <EmptyState
+        icon={Target}
+        title="No questions available"
+        description="Questions could not be generated for this repository. Review the X-Ray report and try again."
+        action={
+          <Button variant="outline" onClick={goBack}>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to X-Ray
+          </Button>
+        }
+      />
+    );
+  }
+
+  const total = interview.questions.length;
+  const answered = interview.totalAnswered;
+  const average = answered > 0 ? Math.round(interview.score / answered) : 0;
+  const progress = (interview.currentIndex / total) * 100;
+  const currentQuestion = interview.questions[interview.currentIndex];
 
   const renderContent = () => {
     if (isComplete) {
-      return <ResultsView interview={interview} onRestart={restartInterview} onBack={goBack} />;
+      return (
+        <ResultsView interview={interview} onRestart={restartInterview} onBack={goBack} />
+      );
     }
     if (currentEvaluation) {
       return (
         <EvaluationCard
           evaluation={currentEvaluation}
           onNext={nextQuestion}
-          isLast={interview.currentIndex + 1 >= interview.questions.length}
+          isLast={interview.currentIndex + 1 >= total}
         />
       );
     }
-    if (currentQ) {
+    if (currentQuestion) {
       return (
         <QuestionCard
-          question={currentQ}
-          onAnswerChange={handleAnswerChange}
-          onSubmit={() => void submitAnswer()}
+          question={currentQuestion}
           answer={answer}
+          onAnswerChange={setAnswer}
+          onSubmit={() => void submitAnswer()}
           evaluating={evaluating}
-          disabled={isComplete}
+          error={evaluationError}
         />
       );
     }
@@ -445,38 +433,42 @@ export function InterviewPage() {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border/50 bg-bg/80 backdrop-blur-md px-4 sm:px-6 lg:px-8">
-        <Button variant="ghost" size="icon" onClick={goBack}>
-          <ArrowLeft className="h-5 w-5" />
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="caption text-text-subtle">Project defense</p>
+          <h1 className="heading-3 mt-1 text-text">
+            {isComplete ? 'Session complete' : 'Interview defense'}
+          </h1>
+          <p className="body mt-1 text-text-muted">
+            Answer project-specific questions and review each evaluation.
+          </p>
+        </div>
+        <Button variant="outline" onClick={goBack}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to X-Ray
         </Button>
+      </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-bg-elevated px-4 py-3">
         <div className="flex items-center gap-3">
-          <Bot className="h-5 w-5 text-brand-500" />
+          <Bot className="h-5 w-5 text-brand-400" aria-hidden="true" />
           <div>
-            <h1 className="text-lg font-bold text-text">Project Defense</h1>
-            <p className="text-xs text-text-muted">Question {interview.currentIndex + 1} of {interview.questions.length}</p>
+            <p className="text-sm font-medium text-text">
+              {isComplete ? 'All questions answered' : `Question ${interview.currentIndex + 1} of ${total}`}
+            </p>
+            <p className="body-sm text-text-subtle">Project overview</p>
           </div>
         </div>
-        <div className="flex-1" />
-        <div className="flex items-center gap-4 text-sm">
-          <div className="text-right">
-            <p className="font-semibold text-text">{avgScore}% avg</p>
-            <p className="text-xs text-text-muted">{interview.totalAnswered} answered</p>
-          </div>
+        <div className="text-right">
+          <p className="font-mono text-sm font-semibold text-text">{average}% avg</p>
+          <p className="body-sm text-text-subtle">{answered} answered</p>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-        <div className="mx-auto max-w-3xl space-y-6">
-          <Progress
-            value={((interview.currentIndex) / interview.questions.length) * 100}
-            size="sm"
-            className="mb-4"
-          />
+      <Progress value={progress} size="sm" label="Interview progress" />
 
-          {renderContent()}
-        </div>
-      </div>
+      {renderContent()}
     </div>
   );
 }

@@ -1,45 +1,42 @@
 import { CheckCircle2, GitBranch, Workflow, Database } from 'lucide-react';
 import { Badge, Card, CardHeader, CardTitle, Progress } from '../ui';
+import { cn } from '../../utils/cn';
 
 /**
  * Static visual preview of the repository analysis output.
  * Shows the shape of the Product X-Ray without any real analysis logic.
  */
-export function ProjectAnalysisPreview({ showCoverage = true }) {
+export function ProjectAnalysisPreview({ showCoverage = true, compact = false }) {
   return (
-    <Card variant="elevated">
-      <CardHeader>
+    <Card variant="elevated" padding={compact ? 'sm' : 'default'}>
+      <CardHeader className={compact ? 'mb-3' : undefined}>
         <div>
-          <CardTitle>Product X-Ray</CardTitle>
-          <p className="mt-1 text-sm text-text-muted">
-            A sample breakdown of what RepoReady produces for any connected
-            repository.
-          </p>
+          <CardTitle className={compact ? 'text-sm' : undefined}>Product X-Ray</CardTitle>
         </div>
-        <Badge variant="outline">Example</Badge>
+        <Badge variant="outline" size={compact ? 'sm' : undefined}>
+          Example
+        </Badge>
       </CardHeader>
 
-      <div className="space-y-6">
+      <div className={compact ? 'space-y-3' : 'space-y-6'}>
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
             Detected Technologies
           </h4>
-          <div className="flex flex-wrap gap-2">
-            {['TypeScript', 'React', 'Node.js', 'Express', 'MongoDB', 'Tailwind CSS'].map(
-              (tech) => (
-                <Badge key={tech} variant="outline">
-                  {tech}
-                </Badge>
-              )
-            )}
+          <div className={cn('flex flex-wrap', compact ? 'gap-1.5' : 'gap-2')}>
+            {['TypeScript', 'React', 'Node.js', 'Express', 'MongoDB', 'Tailwind CSS'].map((tech) => (
+              <Badge key={tech} variant="outline" size={compact ? 'sm' : undefined}>
+                {tech}
+              </Badge>
+            ))}
           </div>
         </div>
 
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
             Architecture
           </h4>
-          <div className="flex items-start gap-3 rounded-lg bg-bg-elevated p-3 text-sm text-text">
+          <div className={cn('flex items-start gap-3 rounded-lg bg-bg-elevated', compact ? 'p-2.5 text-xs' : 'p-3 text-sm')}>
             <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
             <p>
               Full-stack application with a React frontend, an Express REST API,
@@ -49,17 +46,16 @@ export function ProjectAnalysisPreview({ showCoverage = true }) {
         </div>
 
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
             Data Flow
           </h4>
-          <ol className="space-y-2">
+          <ol className={compact ? 'space-y-1.5' : 'space-y-2'}>
             {[
-              { icon: Workflow, text: 'Browser renders UI via React Router' },
-              { icon: Workflow, text: 'TanStack Query calls the Express REST API' },
-              { icon: Workflow, text: 'Express validates input with Zod before handling' },
-              { icon: Database, text: 'Mongoose persists domain models to MongoDB' },
+              { icon: Workflow, text: 'React Router renders the UI' },
+              { icon: Workflow, text: 'TanStack Query calls the Express API' },
+              { icon: Database, text: 'Mongoose persists models to MongoDB' },
             ].map((step, index) => (
-              <li key={index} className="flex items-center gap-3 text-sm text-text">
+              <li key={index} className={cn('flex items-center gap-3', compact ? 'text-xs' : 'text-sm')}>
                 <step.icon className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
                 <span>{step.text}</span>
               </li>
@@ -69,10 +65,10 @@ export function ProjectAnalysisPreview({ showCoverage = true }) {
 
         {showCoverage && (
           <div>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+            <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
               Knowledge Map Coverage
             </h4>
-            <div className="space-y-2.5">
+            <div className={compact ? 'space-y-2' : 'space-y-2.5'}>
               {[
                 { label: 'Architecture', value: 82 },
                 { label: 'Authentication', value: 61 },
@@ -80,7 +76,7 @@ export function ProjectAnalysisPreview({ showCoverage = true }) {
                 { label: 'Deployment & Scaling', value: 38 },
               ].map((item) => (
                 <div key={item.label} className="flex items-center gap-3">
-                  <span className="w-40 shrink-0 text-sm text-text-muted">{item.label}</span>
+                  <span className={cn('shrink-0 text-text-muted', compact ? 'w-32 text-xs' : 'w-40 text-sm')}>{item.label}</span>
                   <Progress value={item.value} size="sm" showLabel />
                 </div>
               ))}
@@ -88,8 +84,8 @@ export function ProjectAnalysisPreview({ showCoverage = true }) {
           </div>
         )}
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
-          <CheckCircle2 className="h-3.5 w-3.5 text-accent-500" aria-hidden="true" />
-          Every claim is grounded in your actual code, not inferred from a chat.
+          <CheckCircle2 className={cn('shrink-0 text-accent-500', compact ? 'h-3 w-3' : 'h-3.5 w-3.5')} aria-hidden="true" />
+          Based on your repo's code.
         </p>
       </div>
     </Card>

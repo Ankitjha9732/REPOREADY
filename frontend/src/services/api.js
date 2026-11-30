@@ -7,10 +7,4 @@ const api = axios.create({
   withCredentials: true,
 });
 
-// Optional: add a request intercept to log requests (for debugging)
-// api.interceptors.request.use(config => {
-//   console.log('Making request to', config.url);
-//   return config;
-// });
-
 export default api;

@@ -11,17 +11,13 @@ export function InterviewPreview() {
       <CardHeader>
         <div>
           <CardTitle>Project Defense</CardTitle>
-          <p className="mt-1 text-sm text-text-muted">
-            A preview of how RepoReady tests whether you truly understand your
-            own code.
-          </p>
         </div>
         <Badge variant="outline">Example</Badge>
       </CardHeader>
 
       <div className="space-y-6">
         <div className="rounded-lg border border-border bg-bg-elevated p-4">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <div className="mb-2 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wide text-text-muted">
             <MessageSquareText className="h-4 w-4" aria-hidden="true" />
             Question
           </div>
@@ -32,15 +28,13 @@ export function InterviewPreview() {
         </div>
 
         <div className="rounded-lg border border-border p-4">
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <div className="mb-2 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wide text-text-muted">
             <Target className="h-4 w-4" aria-hidden="true" />
             Evaluated response
           </div>
           <p className="text-sm text-text">
-            Covers the OAuth redirect to GitHub, the callback with the
-            authorization code, token exchange, session creation, and the fetch
-            of the user profile — but misses the failure and scope handshake
-            details.
+            Covers the OAuth redirect, callback, token exchange, session, and
+            profile fetch — but misses failure handling.
           </p>
         </div>
 
@@ -53,7 +47,7 @@ export function InterviewPreview() {
         </div>
 
         <div className="rounded-lg bg-bg-elevated p-4">
-          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <div className="mb-3 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wide text-text-muted">
             <ListChecks className="h-4 w-4" aria-hidden="true" />
             Interview readiness
           </div>

@@ -1,34 +1,67 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { FolderGit2, ArrowUpDown, ArrowUp, ArrowDown, Search, Filter, Loader2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  FolderGit2,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
 import api from '../../services/api';
 import { RepositoryCard } from '../../components/repository/RepositoryCard';
-import { EmptyState, Input, Badge, Button, Skeleton } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Dropdown,
+  EmptyState,
+  ErrorState,
+  Input,
+  Skeleton,
+} from '../../components/ui';
 import { cn } from '../../utils/cn';
+
+const sortOptions = [
+  { key: 'updatedAt', dir: 'desc', short: 'Updated', label: 'Newest first' },
+  { key: 'updatedAt', dir: 'asc', short: 'Updated', label: 'Oldest first' },
+  { key: 'name', dir: 'asc', short: 'Name', label: 'Name: A–Z' },
+  { key: 'name', dir: 'desc', short: 'Name', label: 'Name: Z–A' },
+  { key: 'stars', dir: 'desc', short: 'Stars', label: 'Stars: high to low' },
+  { key: 'stars', dir: 'asc', short: 'Stars', label: 'Stars: low to high' },
+];
+
+const visibilityOptions = [
+  { value: 'all', label: 'All' },
+  { value: 'public', label: 'Public' },
+  { value: 'private', label: 'Private' },
+];
 
 function RepositoryCardSkeleton() {
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 space-y-4 p-6">
-        <Skeleton className="h-5 w-3/4" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-1/2" />
+    <Card variant="default" className="flex h-full flex-col">
+      <div className="flex-1 space-y-4">
+        <div className="flex items-start gap-3">
+          <Skeleton className="h-10 w-10 rounded-lg" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        </div>
         <div className="flex gap-2">
           <Skeleton className="h-6 w-20" />
-          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-6 w-16" />
           <Skeleton className="h-6 w-28" />
         </div>
       </div>
-      <div className="border-t border-border pt-4">
-        <Skeleton className="h-10 w-full" />
-      </div>
-    </div>
+      <Skeleton className="mt-5 h-10 w-full" />
+    </Card>
   );
 }
 
 export function RepositoryListPage() {
-  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState('updatedAt');
   const [sortDir, setSortDir] = useState('desc');
@@ -65,42 +98,61 @@ export function RepositoryListPage() {
       let cmp = 0;
       if (sortKey === 'name') cmp = a.name.localeCompare(b.name);
       else if (sortKey === 'updatedAt') cmp = new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
-      else if (sortKey === 'stars') cmp = a.stars - b.stars;
+      else if (sortKey === 'stars') cmp = (a.stars ?? 0) - (b.stars ?? 0);
       return sortDir === 'asc' ? cmp : -cmp;
     });
 
     return repos;
   }, [repositories, query, sortKey, sortDir, visibilityFilter, languageFilter]);
 
-  const handleSort = (key) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setSortKey(key);
-      setSortDir(key === 'name' ? 'asc' : 'desc');
-    }
+  const activeSort = sortOptions.find(
+    (option) => option.key === sortKey && option.dir === sortDir
+  ) ?? sortOptions[0];
+  const hasActiveFilters =
+    query.trim() !== '' || visibilityFilter !== 'all' || languageFilter !== 'all';
+
+  const resetFilters = () => {
+    setQuery('');
+    setVisibilityFilter('all');
+    setLanguageFilter('all');
   };
+
+  const sortItems = sortOptions.map((option) => {
+    const active = option.key === sortKey && option.dir === sortDir;
+    return {
+      label: option.label,
+      icon: active ? (
+        <Check className="h-4 w-4 text-brand-400" />
+      ) : (
+        <span className="block h-4 w-4" />
+      ),
+      onClick: () => {
+        setSortKey(option.key);
+        setSortDir(option.dir);
+      },
+    };
+  });
 
   if (isLoading) {
     return (
       <div className="space-y-6 animate-fade-in">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">Your repositories</h1>
-            <p className="mt-1 text-sm text-text-muted">Loading repositories&hellip;</p>
+        <div>
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="mt-3 h-8 w-64" />
+          <Skeleton className="mt-2 h-4 w-96 max-w-full" />
+        </div>
+        <Card variant="subtle" padding="sm">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <Skeleton className="h-10 w-full lg:max-w-xs" />
+            <div className="flex gap-2 lg:ml-auto">
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-8 w-28" />
+            </div>
           </div>
-          <Skeleton className="h-10 w-72" />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Skeleton className="h-8 w-20" />
-          <Skeleton className="h-8 w-20" />
-          <Skeleton className="h-8 w-20" />
-          <Skeleton className="h-4 w-px" />
-          <Skeleton className="h-8 w-28" />
-          <Skeleton className="h-8 w-20" />
-          <Skeleton className="h-8 w-20" />
-        </div>
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        </Card>
+        <Skeleton className="h-4 w-40" />
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <RepositoryCardSkeleton key={i} />
           ))}
@@ -112,28 +164,17 @@ export function RepositoryListPage() {
   if (error) {
     return (
       <div className="space-y-6 animate-fade-in">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">Your repositories</h1>
-            <p className="mt-1 text-sm text-text-muted">Select a repository to begin a project analysis.</p>
-          </div>
+        <div>
+          <p className="caption text-text-subtle">Repositories</p>
+          <h1 className="heading-3 mt-1 text-text">Your repositories</h1>
+          <p className="body mt-1 text-text-muted">
+            Select a repository to run a deep analysis and build your knowledge map.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1">
-            <button className="rounded-lg px-3 py-1.5 text-xs font-medium text-text-muted">All</button>
-            <button className="rounded-lg px-3 py-1.5 text-xs font-medium text-text-muted">Public</button>
-            <button className="rounded-lg px-3 py-1.5 text-xs font-medium text-text-muted">Private</button>
-          </div>
-        </div>
-        <EmptyState
-          icon={FolderGit2}
-          title="Unable to load repositories"
-          description="Failed to load repositories. Please try again later."
-          action={
-            <Button variant="outline" onClick={() => void refetch()}>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Retry
-            </Button>
-          }
+        <ErrorState
+          title="Couldn't load repositories"
+          message="We couldn't fetch your GitHub repositories. Check your connection and try again."
+          onRetry={() => void refetch()}
         />
       </div>
     );
@@ -141,126 +182,146 @@ export function RepositoryListPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">Your repositories</h1>
-          <p className="mt-1 text-sm text-text-muted">Select a repository to begin a project analysis.</p>
+          <p className="caption text-text-subtle">Repositories</p>
+          <h1 className="heading-3 mt-1 text-text">Your repositories</h1>
+          <p className="body mt-1 text-text-muted">
+            Select a repository to run a deep analysis and build your knowledge map.
+          </p>
         </div>
-        <Input
-          type="search"
-          placeholder="Search repositories&hellip;"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="sm:w-72"
-          aria-label="Search repositories"
-          leadingIcon={<Search className="h-4 w-4" />}
-        />
-      </div>
+        <Badge variant="neutral" size="lg" className="self-start sm:self-auto">
+          {repositories.length} linked
+        </Badge>
+      </header>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1" role="group" aria-label="Visibility filter">
-          <button
-            onClick={() => setVisibilityFilter('all')}
-            className={cn(
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
-              visibilityFilter === 'all'
-                ? 'bg-brand-500/15 text-brand-400 border border-brand-500/30'
-                : 'text-text-muted hover:bg-bg-hover hover:text-text'
-            )}
-          >
-            All
-          </button>
-          <button
-            onClick={() => setVisibilityFilter('public')}
-            className={cn(
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
-              visibilityFilter === 'public'
-                ? 'bg-brand-500/15 text-brand-400 border border-brand-500/30'
-                : 'text-text-muted hover:bg-bg-hover hover:text-text'
-            )}
-          >
-            Public
-          </button>
-          <button
-            onClick={() => setVisibilityFilter('private')}
-            className={cn(
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
-              visibilityFilter === 'private'
-                ? 'bg-brand-500/15 text-brand-400 border border-brand-500/30'
-                : 'text-text-muted hover:bg-bg-hover hover:text-text'
-            )}
-          >
-            Private
-          </button>
-        </div>
+      <Card variant="subtle" padding="sm">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="w-full lg:max-w-xs">
+            <Input
+              type="search"
+              placeholder="Search repositories…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search repositories"
+              leadingIcon={<Search className="h-4 w-4" />}
+            />
+          </div>
 
-        {languages.length > 0 && (
-          <>
-            <div className="h-6 w-px bg-border" />
-            <select
-              value={languageFilter}
-              onChange={(e) => setLanguageFilter(e.target.value)}
-              className="h-8 rounded-lg border border-border bg-bg-elevated px-3 py-1.5 text-xs font-medium text-text focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-              aria-label="Filter by language"
+          <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+            <div
+              className="inline-flex items-center rounded-lg border border-border bg-bg-elevated p-0.5"
+              role="group"
+              aria-label="Filter by visibility"
             >
-              <option value="all">All Languages</option>
-              {languages.map((lang) => (
-                <option key={lang} value={lang}>{lang}</option>
-              ))}
-            </select>
-          </>
-        )}
+              {visibilityOptions.map((option) => {
+                const active = visibilityFilter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setVisibilityFilter(option.value)}
+                    aria-pressed={active}
+                    className={cn(
+                      'h-7 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      active
+                        ? 'bg-brand-500/15 text-brand-300'
+                        : 'text-text-muted hover:bg-bg-hover hover:text-text'
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
 
-        <div className="h-6 w-px bg-border" />
+            {languages.length > 0 && (
+              <select
+                value={languageFilter}
+                onChange={(e) => setLanguageFilter(e.target.value)}
+                className="h-8 rounded-lg border border-border bg-bg-elevated px-2.5 text-xs font-medium text-text transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                aria-label="Filter by language"
+              >
+                <option value="all">All languages</option>
+                {languages.map((lang) => (
+                  <option key={lang} value={lang}>{lang}</option>
+                ))}
+              </select>
+            )}
 
-        <div className="flex items-center gap-1" role="group" aria-label="Sort options">
-          <Button
-            variant={sortKey === 'updatedAt' ? 'brand' : 'ghost'}
-            size="sm"
-            onClick={() => handleSort('updatedAt')}
-            className="gap-1"
-          >
-            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-            Updated
-            {sortKey === 'updatedAt' && (sortDir === 'desc' ? <ArrowDown className="h-3.5 w-3.5" /> : <ArrowUp className="h-3.5 w-3.5" />)}
-          </Button>
-          <Button
-            variant={sortKey === 'name' ? 'brand' : 'ghost'}
-            size="sm"
-            onClick={() => handleSort('name')}
-            className="gap-1"
-          >
-            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-            Name
-            {sortKey === 'name' && (sortDir === 'asc' ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />)}
-          </Button>
-          <Button
-            variant={sortKey === 'stars' ? 'brand' : 'ghost'}
-            size="sm"
-            onClick={() => handleSort('stars')}
-            className="gap-1"
-          >
-            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-            Stars
-            {sortKey === 'stars' && (sortDir === 'desc' ? <ArrowDown className="h-3.5 w-3.5" /> : <ArrowUp className="h-3.5 w-3.5" />)}
-          </Button>
+            <Dropdown
+              align="end"
+              trigger={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`Sort repositories, currently ${activeSort.short}: ${activeSort.label}`}
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  {activeSort.short}
+                  {sortDir === 'asc' ? (
+                    <ArrowUp className="h-3.5 w-3.5 text-text-subtle" aria-hidden="true" />
+                  ) : (
+                    <ArrowDown className="h-3.5 w-3.5 text-text-subtle" aria-hidden="true" />
+                  )}
+                </Button>
+              }
+              items={sortItems}
+            />
+          </div>
         </div>
+      </Card>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="body-sm text-text-muted">
+          {filtered.length === repositories.length
+            ? `${repositories.length} ${repositories.length === 1 ? 'repository' : 'repositories'}`
+            : `${filtered.length} of ${repositories.length} repositories`}
+        </p>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="text-xs font-medium link-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            Clear filters
+          </button>
+        )}
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState
-          icon={FolderGit2}
-          title={repositories.length === 0 ? 'No repositories found' : 'No matches'}
-          description={
-            repositories.length === 0
-              ? 'No repositories are linked to your GitHub account yet. Connect a repository to start understanding it.'
-              : `No repositories match "${query}". Try a different search.`
-          }
-        />
+        repositories.length === 0 ? (
+          <EmptyState
+            icon={FolderGit2}
+            title="No repositories yet"
+            description="No repositories are linked to your GitHub account yet. They appear here automatically once available."
+            action={
+              <Button variant="outline" onClick={() => void refetch()}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Refresh
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={Search}
+            title="No matching repositories"
+            description={
+              query.trim()
+                ? `No repositories match "${query.trim()}". Try a different search or clear your filters.`
+                : 'No repositories match the selected filters. Try a different combination.'
+            }
+            action={
+              <Button variant="outline" onClick={resetFilters}>
+                Clear filters
+              </Button>
+            }
+          />
+        )
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((repo) => (
-            <RepositoryCard key={repo.id} repo={repo} onClick={() => navigate(`/repository/${repo.id}/analyze`)} />
+            <RepositoryCard key={repo.id} repo={repo} />
           ))}
         </div>
       )}

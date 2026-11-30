@@ -12,15 +12,15 @@ export function Tabs({ tabs, value, onChange, className, variant = 'line', fullW
   };
 
   const tabStyles = {
-    line: 'border-b-2 border-transparent hover:border-brand-500/50 data-[state=active]:border-brand-500',
+    line: 'border-b-2 border-transparent hover:border-accent-ring/50 data-[state=active]:border-accent-ring',
     enclosed: 'rounded-md data-[state=active]:bg-bg-card data-[state=active]:shadow-card',
-    soft: 'rounded-lg data-[state=active]:bg-brand-500/15 data-[state=active]:text-brand-400',
-    pills: 'rounded-lg data-[state=active]:bg-brand-600 data-[state=active]:text-white',
+    soft: 'rounded-lg data-[state=active]:bg-accent-soft data-[state=active]:text-accent-text',
+    pills: 'rounded-lg data-[state=active]:bg-accent-solid data-[state=active]:text-accent-on-solid',
   };
 
   const baseTabClass = cn(
     'relative inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
     'disabled:opacity-50 disabled:pointer-events-none',
     tabStyles[variant]
   );

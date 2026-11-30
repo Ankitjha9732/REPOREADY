@@ -1,92 +1,66 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  ArrowLeft,
-  Target,
-  Clock,
-  BookOpen,
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   AlertCircle,
-  Lightbulb,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Clock,
+  RefreshCw,
+  Target,
+  Zap,
 } from 'lucide-react';
 import api from '../../services/api';
 import {
+  Badge,
   Button,
   Card,
-  CardHeader,
-  CardTitle,
   CardDescription,
-  Badge,
-  Progress,
+  CardTitle,
+  EmptyState,
+  ErrorState,
+  PageLoader,
 } from '../../components/ui';
+import CountUp from '../../components/reactbits/CountUp';
 import { cn } from '../../utils/cn';
 
-function StudyItemCard({ item, index, color, bg, border }) {
-  const [expanded, setExpanded] = useState(false);
+const asArray = (value) => (Array.isArray(value) ? value : []);
+const timeOptions = [1, 2, 4, 8, 16];
 
+function CountCard({ label, value, icon: Icon, tone }) {
   return (
-    <Card
-      key={index}
-      variant="flat"
-      className={cn('border-l-4 transition-all', border, expanded && 'shadow-md')}
-    >
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-start justify-between gap-4 p-4 text-left hover:bg-bg-hover/50 transition-colors"
-        aria-expanded={expanded}
-      >
-        <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div className={cn('mt-1 h-2 w-2 rounded-full shrink-0', color.replace('text-', 'bg-').replace('-400', '-500'))} />
-          <div>
-            <p className="font-medium text-text">{item.topic}</p>
-            <p className="text-sm text-text-muted">{item.reason}</p>
-          </div>
+    <Card variant="subtle" padding="sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="caption text-text-subtle">{label}</p>
+        <span
+          className={cn(
+            'flex h-9 w-9 items-center justify-center rounded-lg ring-1 ring-inset',
+            tone
+          )}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </div>
+      <p className="heading-3 mt-3 font-mono tabular-nums text-text">
+        <CountUp to={value} duration={1} trigger="load" />
+      </p>
+    </Card>
+  );
+}
+
+function StudyItem({ item }) {
+  return (
+    <Card variant="flat" className="border-l-2 border-brand-500/40">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-text">{item?.topic ?? 'Untitled topic'}</p>
+          {item?.reason && <p className="body-sm mt-1 text-text-muted">{item.reason}</p>}
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" size="sm">{item.priority}</Badge>
-          <Badge variant="neutral" size="sm">{item.category}</Badge>
-          {expanded ? <ChevronUp className="h-5 w-5 text-text-muted" /> : <ChevronDown className="h-5 w-5 text-text-muted" />}
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {item?.priority && <Badge variant="neutral" size="sm">{item.priority}</Badge>}
+          {item?.category && <Badge variant="outline" size="sm">{item.category}</Badge>}
         </div>
-      </button>
-      {expanded && (
-        <div className="border-t border-border px-4 pb-4 bg-bg-elevated/30">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className={cn('rounded-lg p-3', bg)}>
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-medium" style={{ color: color.replace('text-', '') }}>
-                <Lightbulb className="h-3.5 w-3.5" />
-                <span>Why This Matters</span>
-              </div>
-              <p className="text-sm" style={{ color: color.replace('text-', '').replace('-400', '-300') }}>
-                Understanding <strong>{item.topic}</strong> is critical because {item.reason.toLowerCase()}. Interviewers often probe this area to assess your depth.
-              </p>
-            </div>
-            <div className={cn('rounded-lg p-3', bg)}>
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-medium" style={{ color: color.replace('text-', '') }}>
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>What to Study</span>
-              </div>
-              <ul className="space-y-1 text-sm" style={{ color: color.replace('text-', '').replace('-400', '-300') }}>
-                <li>• Review the implementation in your codebase</li>
-                <li>• Understand the patterns and trade-offs used</li>
-                <li>• Be ready to discuss alternatives and improvements</li>
-                <li>• Practice explaining it in 2 minutes</li>
-              </ul>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-border/50">
-            <h5 className="mb-2 text-sm font-medium text-text">Practice Questions</h5>
-            <ul className="space-y-1 text-sm text-text-muted">
-              <li>• "Walk me through how {item.topic.toLowerCase()} works in your project"</li>
-              <li>• "What challenges did you face with {item.topic.toLowerCase()}?"</li>
-              <li>• "Why did you choose this approach over alternatives?"</li>
-              <li>• "How would you scale or improve this?"</li>
-            </ul>
-          </div>
-        </div>
-      )}
+      </div>
     </Card>
   );
 }
@@ -96,238 +70,241 @@ function PreparationPage() {
   const navigate = useNavigate();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [hours, setHours] = useState(2);
+  const [loadError, setLoadError] = useState(null);
   const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState(null);
+  const [hours, setHours] = useState(2);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    setLoadError(null);
+    setPlan(null);
+    try {
+      const res = await api.get(`/api/preparation/${id}/plan?hours=${hours}`);
+      setPlan(res.data);
+    } catch (err) {
+      if (err.response?.status !== 404) {
+        setLoadError(err.response?.data?.error || 'Unable to load preparation plan.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [id, hours]);
 
   useEffect(() => {
-    if (!id) return;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await api.get(`/api/preparation/${id}/plan?hours=${hours}`);
-        setPlan(res.data);
-      } catch {
-        // Plan not generated yet, show generator
-      } finally {
-        setLoading(false);
-      }
-    };
     void load();
-  }, [id, hours]);
+  }, [load]);
 
   const generatePlan = async () => {
     if (!id || generating) return;
     setGenerating(true);
+    setGenerateError(null);
     try {
       const res = await api.post(`/api/preparation/${id}/plan`, { hours });
       setPlan(res.data);
-    } catch {
-      setError('Unable to generate preparation plan.');
+    } catch (err) {
+      setGenerateError(err.response?.data?.error || 'Unable to generate preparation plan.');
     } finally {
       setGenerating(false);
     }
   };
 
   if (loading) {
+    return <PageLoader label="Loading preparation plan…" />;
+  }
+
+  if (loadError) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500/15">
-            <BookOpen className="h-6 w-6 text-brand-500" />
-          </div>
-          <p className="text-text-muted">Loading preparation plan&hellip;</p>
-        </div>
-      </div>
+      <ErrorState
+        title="Couldn't load preparation plan"
+        message={loadError}
+        onRetry={() => void load()}
+        action={
+          <Button variant="outline" onClick={() => navigate(`/repository/${id}/xray`)}>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to X-Ray
+          </Button>
+        }
+      />
     );
   }
 
-  if (error) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-center">
-          <AlertCircle className="mx-auto mb-4 h-12 w-12 text-danger-500" />
-          <p className="text-danger-400">{error}</p>
-          <Button variant="outline" onClick={() => navigate(`/repository/${id}/xray`)} className="mt-4">
-            <ArrowLeft className="h-4 w-4 mr-2" /> Back to X-Ray
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const groups = [
+    {
+      key: 'must-know',
+      label: 'Must know',
+      description: 'Critical topics to explain confidently.',
+      icon: Target,
+      tone: 'bg-brand-500/10 text-brand-300 ring-brand-500/20',
+      items: asArray(plan?.mustKnow),
+    },
+    {
+      key: 'should-know',
+      label: 'Should know',
+      description: 'Important for deeper, stronger answers.',
+      icon: BookOpen,
+      tone: 'bg-brand-500/10 text-brand-400 ring-brand-500/20',
+      items: asArray(plan?.shouldKnow),
+    },
+    {
+      key: 'advanced',
+      label: 'Advanced',
+      description: 'Topics that demonstrate deeper systems thinking.',
+      icon: Zap,
+      tone: 'bg-bg-hover text-text-muted ring-border',
+      items: asArray(plan?.advanced),
+    },
+  ];
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border/50 bg-bg/80 backdrop-blur-md px-4 sm:px-6 lg:px-8">
-        <Button variant="ghost" size="icon" onClick={() => navigate(`/repository/${id}/xray`)}>
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="flex-1">
-          <div className="mb-1.5 flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-text">Preparation Plan</h1>
+    <div className="mx-auto max-w-4xl space-y-8 animate-fade-in">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="caption text-text-subtle">Preparation</p>
+          <h1 className="heading-3 mt-1 text-text">Preparation plan</h1>
+          <p className="body mt-1 text-text-muted">
+            Prioritized topics based on your repository analysis.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => navigate(`/repository/${id}/xray`)}>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to X-Ray
+          </Button>
+          <Link to={`/repository/${id}/defend`}>
+            <Button>
+              <Target className="h-4 w-4" aria-hidden="true" />
+              Mock interview
+            </Button>
+          </Link>
+        </div>
+      </header>
+
+      <Card variant="default">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <CardTitle>Plan settings</CardTitle>
+            <CardDescription>
+              Choose how much time you have. Changing it reloads your plan.
+            </CardDescription>
+            <div
+              className="mt-4 flex flex-wrap gap-2"
+              role="group"
+              aria-label="Preparation time"
+            >
+              {timeOptions.map((option) => {
+                const active = hours === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setHours(option)}
+                    aria-pressed={active}
+                    className={cn(
+                      'h-9 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      active
+                        ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/20'
+                        : 'border border-border bg-bg-elevated text-text-muted hover:bg-bg-hover hover:text-text'
+                    )}
+                  >
+                    {option}h
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <p className="text-sm text-text-muted">Personalized study plan based on your repository analysis</p>
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            {plan?.estimatedTime && (
+              <p className="body-sm text-text-muted">{plan.estimatedTime}</p>
+            )}
+            {plan?.targetRole && (
+              <Badge variant="outline" size="sm">{plan.targetRole}</Badge>
+            )}
+            <Button onClick={generatePlan} isLoading={generating}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              {plan ? 'Regenerate plan' : 'Generate plan'}
+            </Button>
+          </div>
         </div>
-      </div>
+        {generateError && (
+          <div
+            role="alert"
+            className="mt-5 flex items-start gap-3 rounded-lg border border-danger-500/30 bg-danger-500/10 p-3"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-400" aria-hidden="true" />
+            <p className="body-sm flex-1 text-text">{generateError}</p>
+            <Button variant="ghost" size="sm" onClick={generatePlan}>
+              Retry
+            </Button>
+          </div>
+        )}
+      </Card>
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-        <div className="mx-auto max-w-4xl space-y-8">
-          {!plan ? (
-            <Card variant="elevated">
-              <CardHeader>
-                <CardTitle>Generate Your Plan</CardTitle>
-                <CardDescription>
-                  Tell us how much time you have and we&apos;ll create a prioritized study plan.
-                </CardDescription>
-              </CardHeader>
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-text mb-3">Available preparation time</label>
-                  <div className="flex flex-wrap gap-3">
-                    {[1, 2, 4, 8, 16].map((h) => (
-                      <button
-                        key={h}
-                        onClick={() => setHours(h)}
-                        className={cn(
-                          'rounded-lg px-5 py-3 text-sm font-medium transition-all',
-                          hours === h
-                            ? 'bg-brand-600 text-white shadow-brand-500/20'
-                            : 'bg-bg-elevated text-text-muted hover:bg-bg-hover hover:text-text border border-border'
-                        )}
-                      >
-                        {h}h
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <Button onClick={() => void generatePlan()} disabled={generating} size="lg" fullWidth>
-                  {generating ? 'Generating Plan&hellip;' : 'Generate Plan'}
-                </Button>
-              </div>
-            </Card>
-          ) : (
-            <>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Card variant="subtle">
+      {!plan ? (
+        <EmptyState
+          icon={Clock}
+          title="No plan generated yet"
+          description="Generate a prioritized study plan for the selected preparation time."
+        />
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {groups.map((group) => (
+              <CountCard
+                key={group.key}
+                label={group.label}
+                value={group.items.length}
+                icon={group.icon}
+                tone={group.tone}
+              />
+            ))}
+          </div>
+
+          <div className="space-y-8">
+            {groups
+              .filter((group) => group.items.length > 0)
+              .map((group) => (
+                <section key={group.key} className="space-y-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-danger-500/15">
-                      <Target className="h-5 w-5 text-danger-500" />
-                    </div>
+                    <span
+                      className={cn(
+                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset',
+                        group.tone
+                      )}
+                    >
+                      <group.icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
                     <div>
-                      <p className="text-2xl font-bold text-text">{plan.mustKnow.length}</p>
-                      <p className="text-xs text-text-muted">Must Know</p>
+                      <h2 className="heading-4 text-text">{group.label}</h2>
+                      <p className="body-sm text-text-subtle">{group.description}</p>
                     </div>
                   </div>
-                </Card>
-                <Card variant="subtle">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-warning-500/15">
-                      <BookOpen className="h-5 w-5 text-warning-500" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold text-text">{plan.shouldKnow.length}</p>
-                      <p className="text-xs text-text-muted">Should Know</p>
-                    </div>
+                  <div className="space-y-2">
+                    {group.items.map((item, index) => (
+                      <StudyItem key={`${group.key}-${index}`} item={item} />
+                    ))}
                   </div>
-                </Card>
-                <Card variant="subtle">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-500/15">
-                      <Clock className="h-5 w-5 text-accent-500" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold text-text">{plan.advanced.length}</p>
-                      <p className="text-xs text-text-muted">Advanced</p>
-                    </div>
-                  </div>
-                </Card>
-              </div>
+                </section>
+              ))}
+          </div>
 
-              <div className="space-y-6">
-                {plan.mustKnow.length > 0 && (
-                  <section className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-danger-500/15">
-                        <Target className="h-5 w-5 text-danger-500" />
-                      </div>
-                      <div>
-                        <h2 className="heading-4">Must Know</h2>
-                        <p className="text-sm text-text-muted">Critical topics — you must be able to explain these confidently</p>
-                      </div>
-                    </div>
-                    {plan.mustKnow.map((item, i) => (
-                      <StudyItemCard
-                        key={`must-${i}`}
-                        item={item}
-                        index={i}
-                        color="text-danger-400"
-                        bg="bg-danger-500/10"
-                        border="border-danger-500/20"
-                      />
-                    ))}
-                  </section>
-                )}
-
-                {plan.shouldKnow.length > 0 && (
-                  <section className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-warning-500/15">
-                        <BookOpen className="h-5 w-5 text-warning-500" />
-                      </div>
-                      <div>
-                        <h2 className="heading-4">Should Know</h2>
-                        <p className="text-sm text-text-muted">Important for deeper understanding — strengthens your answers</p>
-                      </div>
-                    </div>
-                    {plan.shouldKnow.map((item, i) => (
-                      <StudyItemCard
-                        key={`should-${i}`}
-                        item={item}
-                        index={i}
-                        color="text-warning-400"
-                        bg="bg-warning-500/10"
-                        border="border-warning-500/20"
-                      />
-                    ))}
-                  </section>
-                )}
-
-                {plan.advanced.length > 0 && (
-                  <section className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-500/15">
-                        <ArrowRight className="h-5 w-5 text-accent-500" />
-                      </div>
-                      <div>
-                        <h2 className="heading-4">Advanced</h2>
-                        <p className="text-sm text-text-muted">For standing out — demonstrates systems thinking and maturity</p>
-                      </div>
-                    </div>
-                    {plan.advanced.map((item, i) => (
-                      <StudyItemCard
-                        key={`adv-${i}`}
-                        item={item}
-                        index={i}
-                        color="text-accent-400"
-                        bg="bg-accent-500/10"
-                        border="border-accent-500/20"
-                      />
-                    ))}
-                  </section>
-                )}
-              </div>
-
-              <div className="flex justify-center">
-                <Link to={`/repository/${id}/defend`}>
-                  <Button size="lg" fullWidth className="max-w-xs">
-                    Start Interview Defense <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+          <Card variant="subtle" className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <CardTitle>Ready to practice?</CardTitle>
+              <CardDescription className="mt-1">
+                Use these topics to focus your project defense.
+              </CardDescription>
+            </div>
+            <Link to={`/repository/${id}/defend`}>
+              <Button>
+                Start mock interview
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

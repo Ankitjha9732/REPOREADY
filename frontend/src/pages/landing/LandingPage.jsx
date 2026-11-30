@@ -7,8 +7,6 @@ import Preview from '../../components/landing/Preview';
 import Footer from '../../components/landing/Footer';
 
 function LandingPage() {
-  console.log('LandingPage v2');
-
   return (
     <MarketingLayout>
       <Hero />
