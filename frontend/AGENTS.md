@@ -25,6 +25,12 @@ client in `services/api.js`. Package manager: npm. Design rules live in
   animation library when avoidable. Install gsap, three, ogl, etc. only
   when a chosen React Bits component truly requires them.
 - Landing sections go in `components/landing/`, pages in `pages/<name>/`.
+- Keep `PublicNavbar` as one fixed, full-width header with two states: a
+  transparent row at the top and a rounded glass bar after ~24px of scroll.
+  Reuse `BrandMark`, the hero's `container-wide` container, and theme tokens.
+  It is prop-driven (`brandName`, `brandHref`, `links`, `githubHref`,
+  `ctaLabel`, `ctaHref`); the GitHub repo button shows a live, cached star count
+  from the public API. No fake counts, accent picker, or swatch.
 - Every data-driven view keeps loading, error and empty states.
 - Never import from `src/mocks/` in services or production code.
 

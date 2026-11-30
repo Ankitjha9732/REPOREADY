@@ -9,9 +9,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-accent-solid text-accent-on-solid hover:bg-accent-solid-hover active:bg-accent-solid-active shadow-sm shadow-accent-ring/20',
+          'bg-live-accent-solid text-live-accent-on-solid hover:bg-live-accent-solid-hover active:bg-live-accent-solid-active shadow-sm shadow-live-accent-ring/20 focus-visible:ring-live-accent-ring disabled:bg-bg-hover disabled:text-text-subtle disabled:shadow-none',
         brand:
-          'bg-accent-solid text-accent-on-solid hover:bg-accent-solid-hover active:bg-accent-solid-active shadow-sm shadow-accent-ring/20',
+          'bg-live-accent-solid text-live-accent-on-solid hover:bg-live-accent-solid-hover active:bg-live-accent-solid-active shadow-sm shadow-live-accent-ring/20 focus-visible:ring-live-accent-ring disabled:bg-bg-hover disabled:text-text-subtle disabled:shadow-none',
         secondary:
           'bg-bg-elevated text-text hover:bg-bg-hover active:bg-bg-active border border-border',
         outline:

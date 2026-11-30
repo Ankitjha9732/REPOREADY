@@ -1,14 +1,21 @@
 import reporeadyIcon from '../../repoready logo/repoready-icon-detailed.svg?url';
 import { cn } from '../../utils/cn';
 
-export function BrandMark({ iconOnly = false, hideWordmarkOnMobile = false, className, wordmarkClassName }) {
+export function BrandMark({
+  iconOnly = false,
+  hideWordmarkOnMobile = false,
+  className,
+  wordmarkClassName,
+  iconClassName,
+  name = 'RepoReady',
+}) {
   return (
     <span className={cn('flex items-center gap-2.5', className)}>
       <img
         src={reporeadyIcon}
         width={38}
         height={38}
-        className="h-[38px] w-[38px] shrink-0"
+        className={cn('h-[38px] w-[38px] shrink-0', iconClassName)}
         alt=""
         aria-hidden="true"
       />
@@ -20,7 +27,7 @@ export function BrandMark({ iconOnly = false, hideWordmarkOnMobile = false, clas
             wordmarkClassName
           )}
         >
-          RepoReady
+          {name}
         </span>
       )}
     </span>

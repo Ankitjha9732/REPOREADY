@@ -37,6 +37,13 @@ const rgba = (rgb, alpha) =>
 
 let colorContext = null;
 
+const resolveColor = value => {
+  const text = String(value);
+  if (!text.startsWith('var(')) return text;
+  const name = text.slice(4, -1).trim();
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#ffffff';
+};
+
 const toRgb = color => {
   colorContext = colorContext ?? document.createElement('canvas').getContext('2d');
   if (!colorContext) return WHITE;
@@ -411,11 +418,11 @@ const StarBorder = ({
       last = now;
       state.time += dt;
 
-      const key = `${s.color}|${s.trailColor}`;
+      const key = `${resolveColor(s.color)}|${resolveColor(s.trailColor)}`;
       if (key !== colors.key) {
         colors.key = key;
-        colors.head = toRgb(s.color);
-        colors.tail = toRgb(s.trailColor);
+        colors.head = toRgb(resolveColor(s.color));
+        colors.tail = toRgb(resolveColor(s.trailColor));
       }
 
       const shape = shapeFor(s);

@@ -34,6 +34,14 @@
   --color-accent-ring: var(--accent-500);
   --color-accent-glow: var(--accent-glow);
 
+  --color-live-accent: var(--live-accent);
+  --color-live-accent-solid: var(--live-accent-solid);
+  --color-live-accent-on-solid: var(--live-accent-on-solid);
+  --color-live-accent-solid-hover: var(--live-accent-solid-hover);
+  --color-live-accent-solid-active: var(--live-accent-solid-active);
+  --color-live-accent-ring: var(--live-accent-ring);
+  --color-live-accent-soft: var(--live-accent-soft);
+
   --color-accent-50: #f0fdf4;
   --color-accent-100: #dcfce7;
   --color-accent-200: #bbf7d0;
@@ -134,6 +142,15 @@
   --aurora-pink-deep: #831843;
   --aurora-pink-mid: #be185d;
   --aurora-pink-light: #f9a8d4;
+
+  --live-accent: var(--accent-600);
+  --live-accent-solid: var(--accent-600);
+  --live-accent-on-solid: var(--accent-on-solid);
+  --live-accent-solid-hover: var(--accent-700);
+  --live-accent-solid-active: var(--accent-800);
+  --live-accent-ring: var(--accent-600);
+  --live-accent-soft: color-mix(in srgb, var(--accent-500) 16%, transparent);
+  --live-accent-light: var(--accent-300);
 }
 
 :root,
@@ -349,6 +366,33 @@
     border: 1px solid var(--color-border);
   }
 
+  .nav-glass {
+    background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+    border: 1px solid var(--color-border);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .nav-glass {
+      background: var(--color-surface);
+    }
+  }
+
+  .nav-cta-glow {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      0 0 18px -2px color-mix(in srgb, var(--live-accent-ring) 65%, transparent),
+      0 8px 26px -10px color-mix(in srgb, var(--live-accent-ring) 90%, transparent);
+  }
+
+  .nav-cta-glow:hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      0 0 26px -2px color-mix(in srgb, var(--live-accent-ring) 80%, transparent),
+      0 10px 32px -10px color-mix(in srgb, var(--live-accent-ring) 100%, transparent);
+  }
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -359,7 +403,7 @@
     background-image:
       radial-gradient(ellipse 65% 80% at 82% 0%, color-mix(in srgb, var(--aurora-violet-mid) 16%, transparent) 0%, transparent 62%),
       radial-gradient(ellipse 45% 55% at 100% 6%, color-mix(in srgb, var(--aurora-violet-light) 20%, transparent) 0%, transparent 65%);
-    animation: aurora-light-shift 36s ease-in-out infinite;
+    animation: aurora-light-shift 14s ease-in-out infinite;
   }
 
   @keyframes aurora-light-shift {

@@ -10,6 +10,7 @@ import { ProjectAnalysisPreview } from './ProjectAnalysisPreview';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { useTheme } from '../../hooks/useTheme';
+import { buildCycle, lchToHex, sampleCycle } from '../../utils/accentCycle';
 
 const Aurora = lazy(() => import('../reactbits/Aurora'));
 
@@ -74,6 +75,8 @@ function Hero() {
   const [webglSupported] = useState(supportsWebGL2);
   const cyclePhaseRef = useRef(null);
   const cycleTimeRef = useRef(0);
+  const sectionRef = useRef(null);
+  const heroVisibleRef = useRef(true);
 
   useEffect(() => {
     setColors(readColors());
@@ -93,6 +96,11 @@ function Hero() {
       },
       getPhase: () => cyclePhaseRef.current,
       getTime: () => cycleTimeRef.current,
+      setTime: (time) => {
+        cycleTimeRef.current = time;
+        cyclePhaseRef.current = null;
+        document.dispatchEvent(new Event('visibilitychange'));
+      },
     };
     return () => {
       delete window.__reporeadyAurora;
@@ -102,10 +110,71 @@ function Hero() {
   const colorsReady = Boolean(colors.solid && colors.onSolid && colors.cycle.every((palette) => palette.every(Boolean)));
   const showAurora = theme === 'dark' && !isMobile && !reduceMotion && colorsReady && webglSupported;
 
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      heroVisibleRef.current = entry.isIntersecting;
+    });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const cycle = buildCycle(colors.cycle);
+    const scratch = cycle[0].map(() => [0, 0, 0]);
+    let raf = 0;
+    let last = 0;
+    let localTime = 0;
+
+    const setVars = (phase) => {
+      sampleCycle(cycle, phase, scratch);
+      const mid = scratch[1];
+      const solid = lchToHex(mid);
+      root.style.setProperty('--live-accent', solid);
+      root.style.setProperty('--live-accent-solid', solid);
+      root.style.setProperty('--live-accent-solid-hover', lchToHex(mid, -0.045));
+      root.style.setProperty('--live-accent-solid-active', lchToHex(mid, -0.09));
+      root.style.setProperty('--live-accent-ring', solid);
+      root.style.setProperty('--live-accent-on-solid', colors.onSolid);
+      root.style.setProperty('--live-accent-soft', `color-mix(in srgb, ${solid} 16%, transparent)`);
+      root.style.setProperty('--live-accent-light', lchToHex(scratch[2]));
+    };
+
+    setVars(0);
+    if (reduceMotion || !colorsReady) {
+      return () => {
+        cancelAnimationFrame(raf);
+        root.style.removeProperty('--live-accent-solid');
+      };
+    }
+
+    const tick = (now) => {
+      raf = 0;
+      if (!document.hidden && heroVisibleRef.current) {
+        const dt = last ? Math.min(50, now - last) : 16;
+        last = now;
+        const time = showAurora ? cycleTimeRef.current : (localTime += dt);
+        setVars(cyclePhaseRef.current ?? time / 14000);
+      } else {
+        last = 0;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      root.style.removeProperty('--live-accent-solid');
+    };
+  }, [colors, colorsReady, reduceMotion, showAurora]);
+
   return (
     <section
+      ref={sectionRef}
       id="top"
-      className="relative isolate overflow-hidden border-b border-border/50 bg-bg pt-24 pb-14 sm:pt-32 sm:pb-16 lg:pt-36 lg:pb-20"
+      className="relative isolate flex min-h-screen items-center overflow-hidden border-b border-border/50 bg-bg pt-24 pb-12 sm:pt-28 sm:pb-16 lg:pt-32 lg:pb-20"
       aria-labelledby="hero-heading"
     >
       <div className="pointer-events-none absolute inset-0 -z-10" style={dotGridStyle} aria-hidden="true" />
@@ -118,7 +187,7 @@ function Hero() {
             <Aurora
               className="h-full w-full"
               cycleColors={colors.cycle}
-              cycleDuration={36000}
+              cycleDuration={14000}
               cyclePhaseRef={cyclePhaseRef}
               cycleTimeRef={cycleTimeRef}
               amplitude={0.85}
@@ -149,10 +218,10 @@ function Hero() {
         aria-hidden="true"
       />
 
-      <div className="container-wide relative z-10">
-        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] xl:gap-16">
-          <div className="max-w-4xl">
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 px-3 py-1 font-mono text-xs font-medium text-accent-text">
+      <div className="container-wide relative z-10 w-full py-6 sm:py-8">
+        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 xl:gap-20">
+          <div className="w-full max-w-2xl">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 px-3 py-1 font-mono text-xs font-medium text-accent-text">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Understand your repo
             </div>
@@ -163,7 +232,7 @@ function Hero() {
             <div aria-hidden="true">
               <BlurText
                 text="Know your code before you defend it"
-                className="heading-1 max-w-4xl text-text text-balance"
+                className="heading-1 mt-1 max-w-[16ch] text-left text-text text-balance"
                 animateBy="words"
                 delay={90}
                 trigger="load"
@@ -173,16 +242,17 @@ function Hero() {
               />
             </div>
 
-            <p className="body-copy mt-6 text-lg sm:text-xl">
+            <p className="body-copy mt-6 max-w-xl text-base sm:text-lg">
               Connect a GitHub repo to understand your code and prepare to explain it in interviews.
             </p>
 
-            <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <StarBorder
                 as={Link}
                 to="/login"
-                color={colors.accentText}
-                trailColor={colors.accentText}
+                theme={theme}
+                color="var(--live-accent-light)"
+                trailColor="var(--live-accent-light)"
                 duration={5}
                 thickness={1.5}
                 radius={12}
@@ -191,17 +261,17 @@ function Hero() {
                 hover="brighten"
                 sparkle={false}
                 clickPulse={false}
-                backgroundColor={colors.solid}
-                textColor={colors.onSolid}
-                borderColor={colors.accentText}
-                className="h-12 rounded-xl text-base font-medium shadow-sm shadow-accent-ring/20"
+                backgroundColor="var(--live-accent-solid)"
+                textColor="var(--live-accent-on-solid)"
+                borderColor="var(--live-accent-light)"
+                className="h-12 rounded-xl text-base font-medium shadow-sm shadow-live-accent-ring/20"
               >
                 <GithubIcon size={20} />
                 Connect GitHub
               </StarBorder>
               <a
                 href="#how-it-works"
-                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full sm:w-auto')}
+                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-12 w-full sm:w-auto')}
               >
                 See how it works
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -209,8 +279,8 @@ function Hero() {
             </div>
           </div>
 
-          <div className="hidden lg:block">
-            <div className="max-w-md lg:translate-y-4">
+          <div className="flex justify-center lg:justify-end">
+            <div className="w-full max-w-xl">
               <ProjectAnalysisPreview showCoverage={false} compact />
             </div>
           </div>
