@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -34,6 +34,26 @@ import {
 import CountUp from '../../components/reactbits/CountUp';
 import api from '../../services/api';
 import { cn } from '../../utils/cn';
+
+const analysisRequests = new Map();
+const POLL_START_MS = 3000;
+const POLL_MAX_MS = 10000;
+const POLL_TIMEOUT_MS = 10 * 60 * 1000;
+
+function requestAnalysis(id) {
+  const key = String(id);
+  if (!analysisRequests.has(key)) {
+    const request = api
+      .post(`/api/repositories/${key}/analyze`)
+      .finally(() => {
+        if (analysisRequests.get(key) === request) {
+          analysisRequests.delete(key);
+        }
+      });
+    analysisRequests.set(key, request);
+  }
+  return analysisRequests.get(key);
+}
 
 const analysisCapabilities = [
   { icon: GitBranch, label: 'Repository structure', description: 'Entry points, modules, and file layout.' },
@@ -72,6 +92,21 @@ function getErrorDisplay(err) {
     return { message: 'AI analysis service is temporarily unavailable. Please try again later.', code };
   }
 
+  if (code === 'ANALYSIS_TIMEOUT') {
+    return { message: message || 'Analysis is taking longer than expected. Please try again.', code };
+  }
+
+  if (code === 'ANALYSIS_FAILED') {
+    return { message: message || 'The analysis failed. Please try again.', code };
+  }
+
+  if (code === 'ANALYSIS_IN_PROGRESS') {
+    return {
+      message: message || 'Another analysis is already running. Please wait for it to finish.',
+      code,
+    };
+  }
+
   return { message: message || err.message || 'Failed to analyze repository. Please try again later.', code };
 }
 
@@ -102,6 +137,27 @@ function getErrorPresentation(code) {
       icon: ServerCrash,
       title: 'AI service unavailable',
       tone: 'bg-brand-500/15 text-brand-300 ring-brand-500/30',
+    };
+  }
+  if (code === 'ANALYSIS_TIMEOUT') {
+    return {
+      icon: Clock,
+      title: 'Analysis timed out',
+      tone: 'bg-warning-500/15 text-warning-400 ring-warning-500/30',
+    };
+  }
+  if (code === 'ANALYSIS_FAILED') {
+    return {
+      icon: AlertCircle,
+      title: 'Analysis failed',
+      tone: 'bg-danger-500/15 text-danger-400 ring-danger-500/30',
+    };
+  }
+  if (code === 'ANALYSIS_IN_PROGRESS') {
+    return {
+      icon: Clock,
+      title: 'Analysis already running',
+      tone: 'bg-warning-500/15 text-warning-400 ring-warning-500/30',
     };
   }
   return {
@@ -151,48 +207,168 @@ export function RepositoryAnalysisPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [errorInfo, setErrorInfo] = useState(null);
+  const [alreadyRunning, setAlreadyRunning] = useState(false);
+  const pollRef = useRef({ active: false, cancelled: false, timer: null, startedAt: 0 });
+
+  const stopPolling = useCallback(() => {
+    const poll = pollRef.current;
+    poll.active = false;
+    poll.cancelled = true;
+    if (poll.timer) {
+      clearTimeout(poll.timer);
+      poll.timer = null;
+    }
+  }, []);
+
+  const startPolling = useCallback((repoId) => {
+    const poll = pollRef.current;
+    if (poll.active) return;
+
+    poll.active = true;
+    poll.cancelled = false;
+    poll.startedAt = Date.now();
+    let delay = POLL_START_MS;
+
+    const step = async () => {
+      if (poll.cancelled || !poll.active) return;
+
+      if (Date.now() - poll.startedAt > POLL_TIMEOUT_MS) {
+        poll.active = false;
+        setAlreadyRunning(false);
+        setLoading(false);
+        setError('Analysis is taking longer than expected. Please try again.');
+        setErrorInfo({ code: 'ANALYSIS_TIMEOUT' });
+        return;
+      }
+
+      try {
+        const response = await api.get(`/api/repositories/${repoId}/analysis`);
+        if (poll.cancelled || !poll.active) return;
+
+        const payload = response.data;
+        const nextAnalysis = payload?.analysis ?? payload;
+        const status = payload?.status ?? payload?.analysisStatus;
+
+        if (
+          nextAnalysis &&
+          status !== 'not_analyzed' &&
+          (status === 'completed' || status === 'failed')
+        ) {
+          poll.active = false;
+          setAlreadyRunning(false);
+          setLoading(false);
+          setAnalysis(nextAnalysis);
+          if (status === 'failed') {
+            setError('The analysis failed. Please try again.');
+            setErrorInfo({ code: 'ANALYSIS_FAILED' });
+          }
+          return;
+        }
+      } catch (err) {
+        if (poll.cancelled || !poll.active) return;
+        poll.active = false;
+        setAlreadyRunning(false);
+        setLoading(false);
+        const status = err.response?.status;
+        if (status === 404) {
+          setError('Repository not found or access denied.');
+          setErrorInfo({ code: 'REPO_NOT_FOUND' });
+        } else {
+          const errorDisplay = getErrorDisplay(err);
+          setError(errorDisplay.message);
+          setErrorInfo(errorDisplay);
+        }
+        return;
+      }
+
+      if (poll.cancelled || !poll.active) return;
+      const currentDelay = delay;
+      delay = Math.min(Math.round(delay * 1.5), POLL_MAX_MS);
+      poll.timer = setTimeout(() => {
+        poll.timer = null;
+        void step();
+      }, currentDelay);
+    };
+
+    void step();
+  }, []);
 
   const loadAnalysis = useCallback(async () => {
     if (!id) return;
+    stopPolling();
+    pollRef.current.cancelled = false;
     setLoading(true);
+    setAlreadyRunning(false);
     setError(null);
     setErrorInfo(null);
     try {
-      const response = await api.post(`/api/repositories/${id}/analyze`);
+      const response = await requestAnalysis(id);
       setAnalysis(response.data);
+      setLoading(false);
     } catch (err) {
-      console.error('Failed to analyze repository:', err);
+      const status = err.response?.status;
+      const code = err.response?.data?.code;
+      const runningRepositoryId = err.response?.data?.repositoryId;
+      if (status === 409 && code === 'ANALYSIS_IN_PROGRESS') {
+        if (runningRepositoryId && String(runningRepositoryId) !== String(id)) {
+          setAnalysis(null);
+          setAlreadyRunning(false);
+          const errorDisplay = getErrorDisplay(err);
+          setError(errorDisplay.message);
+          setErrorInfo(errorDisplay);
+          setLoading(false);
+          return;
+        }
+        setAnalysis(null);
+        setAlreadyRunning(true);
+        startPolling(id);
+        return;
+      }
       const errorDisplay = getErrorDisplay(err);
       setError(errorDisplay.message);
       setErrorInfo(errorDisplay);
-    } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, startPolling, stopPolling]);
 
   useEffect(() => {
     void loadAnalysis();
   }, [loadAnalysis]);
+
+  useEffect(() => () => {
+    stopPolling();
+  }, [stopPolling]);
 
   if (loading && !analysis) {
     return (
       <div className="mx-auto max-w-3xl space-y-8 animate-fade-in">
         <header>
           <p className="caption text-text-subtle">Analysis</p>
-          <h1 className="heading-3 mt-1 text-text">Analyzing repository</h1>
+          <h1 className="heading-3 mt-1 text-text">
+            {alreadyRunning ? 'Analysis already running' : 'Analyzing repository'}
+          </h1>
           <p className="body mt-1 text-text-muted">
-            Traversing the file tree, detecting technologies, and mapping the architecture.
+            {alreadyRunning
+              ? 'An analysis is already in progress for this repository. We will keep checking for the result.'
+              : 'Traversing the file tree, detecting technologies, and mapping the architecture.'}
           </p>
         </header>
 
         <Card variant="default">
           <div className="flex flex-col items-center py-2 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-500/10 ring-1 ring-inset ring-brand-500/20">
-              <Spinner size="lg" label="Analyzing repository" />
+              <Spinner
+                size="lg"
+                label={alreadyRunning ? 'Waiting for analysis' : 'Analyzing repository'}
+              />
             </div>
-            <h2 className="heading-4 mt-5 text-text">Running deep analysis</h2>
+            <h2 className="heading-4 mt-5 text-text">
+              {alreadyRunning ? 'Waiting for the running analysis' : 'Running deep analysis'}
+            </h2>
             <p className="body mt-1 max-w-md text-text-muted">
-              This usually takes under a minute. Keep this tab open while we work through the codebase.
+              {alreadyRunning
+                ? 'Another analysis is already running. This page will update automatically when it finishes.'
+                : 'This usually takes under a minute. Keep this tab open while we work through the codebase.'}
             </p>
           </div>
 

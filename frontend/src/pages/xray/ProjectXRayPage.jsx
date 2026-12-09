@@ -164,37 +164,45 @@ export function ProjectXRayPage() {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [notAnalyzed, setNotAnalyzed] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     setError(null);
+    setNotAnalyzed(false);
     try {
       const response = await api.get(`/api/repositories/${id}/analysis`);
-      setAnalysis(response.data);
-    } catch {
-      try {
-        const response = await api.post(`/api/repositories/${id}/analyze`);
-        setAnalysis(response.data);
-      } catch (err) {
-        const code = err.response?.data?.code;
-        const message = err.response?.data?.error;
-        if (code === 'GITHUB_RATE_LIMITED') {
-          const resetTime = err.response?.data?.rateLimitReset
-            ? new Date(err.response.data.rateLimitReset * 1000).toLocaleTimeString()
-            : null;
-          setError(
-            resetTime
-              ? `GitHub API rate limit exceeded. Try again after ${resetTime}.`
-              : message || 'GitHub API rate limit exceeded. Please wait a few minutes and try again.'
-          );
-        } else if (code === 'GITHUB_AUTH_EXPIRED') {
-          setError('GitHub authentication expired. Please log out and log back in.');
-        } else if (code === 'REPO_NOT_FOUND') {
-          setError('Repository not found or you do not have access to it.');
-        } else {
-          setError(message || 'Unable to load analysis. Try again later.');
-        }
+      const payload = response.data;
+      const nextAnalysis = payload?.analysis ?? payload;
+      const status = payload?.status ?? payload?.analysisStatus;
+      if (!nextAnalysis || status === 'not_analyzed') {
+        setAnalysis(null);
+        setNotAnalyzed(true);
+        return;
+      }
+      setAnalysis(nextAnalysis);
+    } catch (err) {
+      const status = err.response?.status;
+      const code = err.response?.data?.code;
+      const message = err.response?.data?.error;
+      if (status === 404) {
+        setError('Repository not found or you do not have access to it.');
+      } else if (code === 'GITHUB_RATE_LIMITED') {
+        const resetTime = err.response?.data?.rateLimitReset
+          ? new Date(err.response.data.rateLimitReset * 1000).toLocaleTimeString()
+          : null;
+        setError(
+          resetTime
+            ? `GitHub API rate limit exceeded. Try again after ${resetTime}.`
+            : message || 'GitHub API rate limit exceeded. Please wait a few minutes and try again.'
+        );
+      } else if (code === 'GITHUB_AUTH_EXPIRED') {
+        setError('GitHub authentication expired. Please log out and log back in.');
+      } else if (status === 503) {
+        setError(message || 'Analysis service is temporarily unavailable. Please try again later.');
+      } else {
+        setError(message || 'Unable to load analysis. Try again later.');
       }
     } finally {
       setLoading(false);
@@ -225,16 +233,21 @@ export function ProjectXRayPage() {
     );
   }
 
-  if (!analysis) {
+  if (notAnalyzed || !analysis) {
     return (
       <EmptyState
         icon={FileCode2}
         title="No analysis available"
-        description="Analyze your repository first."
+        description="Run an analysis to generate the Project X-Ray for this repository."
         action={
-          <Button variant="outline" onClick={() => navigate('/repositories')}>
-            Back to repositories
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button onClick={() => navigate(`/repository/${id}/analyze`)}>
+              Analyze repository
+            </Button>
+            <Button variant="outline" onClick={() => navigate('/repositories')}>
+              Back to repositories
+            </Button>
+          </div>
         }
       />
     );

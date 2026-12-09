@@ -27,6 +27,8 @@ import {
 import CountUp from '../../components/reactbits/CountUp';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
+import { mapWithConcurrency } from '../../utils/concurrency';
+import { unwrapAnalysisPayload } from '../../utils/analysisPayload';
 
 const statusTone = {
   completed: 'success',
@@ -239,17 +241,20 @@ export function Dashboard() {
   const { data: analysesData, isLoading: analysesLoading } = useQuery({
     queryKey: ['dashboard-analyses', repositories.map(r => r.id).join(',')],
     queryFn: async () => {
-      const results = await Promise.all(
-        repositories.slice(0, 20).map(async (repo) => {
-          try {
-            const analysisRes = await api.get(`/api/repositories/${repo.id}/analysis`);
-            return { repository: repo, analysis: analysisRes.data };
-          } catch {
-            return { repository: repo, analysis: null };
-          }
-        })
+      const targets = repositories.slice(0, 20);
+      const analyzable = targets.filter(
+        (repo) => repo.analysisStatus !== 'not_analyzed' && repo.analysisStatus !== 'unknown'
       );
-      return results;
+      const fetched = await mapWithConcurrency(analyzable, 3, async (repo) => {
+        try {
+          const analysisRes = await api.get(`/api/repositories/${repo.id}/analysis`);
+          return { repository: repo, analysis: unwrapAnalysisPayload(analysisRes.data) };
+        } catch {
+          return { repository: repo, analysis: null };
+        }
+      });
+      const byId = new Map(fetched.map((item) => [item.repository.id, item]));
+      return targets.map((repo) => byId.get(repo.id) ?? { repository: repo, analysis: null });
     },
     enabled: repositories.length > 0,
   });

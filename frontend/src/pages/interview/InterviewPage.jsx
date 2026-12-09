@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import api from '../../services/api';
+import { unwrapAnalysisPayload } from '../../utils/analysisPayload';
 import {
   Badge,
   Button,
@@ -269,7 +270,8 @@ export function InterviewPage() {
     setError(null);
     try {
       const res = await api.get(`/api/repositories/${id}/analysis`);
-      if (res.data.analysisStatus !== 'completed') {
+      const analysis = unwrapAnalysisPayload(res.data);
+      if (!analysis || analysis.analysisStatus !== 'completed') {
         setError('Repository must be analyzed before starting interview defense.');
         return;
       }
