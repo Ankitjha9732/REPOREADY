@@ -1,4 +1,9 @@
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+
+function userOrIpKey(req) {
+  if (req.user && req.user._id) return `user:${String(req.user._id)}`;
+  return `ip:${ipKeyGenerator(req.ip)}`;
+}
 
 function createLimiter({ windowMs, limit, message }) {
   return rateLimit({
@@ -6,6 +11,7 @@ function createLimiter({ windowMs, limit, message }) {
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    keyGenerator: userOrIpKey,
     skip: (req) => req.method === 'OPTIONS',
     message: { error: message },
   });

@@ -62,7 +62,12 @@ npm run migrate:encrypt-tokens
   returns stack traces.
 - Rate limiting is applied globally to the API, more tightly to authentication
   endpoints, and to expensive AI/analysis endpoints that call GitHub or AI
-  providers.
+  providers. Authenticated requests are keyed by user id, with IP as the
+  fallback for anonymous requests.
+- A per-user daily cap on AI-backed requests is stored in MongoDB
+  (`AI_DAILY_CAP`, default 100).
+- Only one repository analysis may run per user at a time (in-process guard;
+  multi-instance deployments should back it with a shared store).
 
 ### Repository data handling
 
@@ -73,6 +78,8 @@ npm run migrate:encrypt-tokens
 - Repository contents are wrapped in a delimited data block and the model is
   instructed to treat them as untrusted data, reducing prompt-injection risk.
 - AI responses are validated against strict schemas before they are saved.
+- Repository reads are bounded: at most 20,000 tree entries, 200 files, 500 KB
+  per file, and 5 MB of total file content per analysis.
 
 ### Response hygiene
 

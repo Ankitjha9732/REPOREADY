@@ -109,6 +109,7 @@ See [SECURITY.md](./SECURITY.md). Highlights:
 - Session cookies are `httpOnly`, configurable `sameSite`, and `secure` in
   production.
 - Rate limiting protects the API, authentication, and AI-backed endpoints.
+- AI usage is capped per user per day (`AI_DAILY_CAP`, default 100).
 - Repository data sent to AI providers is treated as untrusted input.
 
 ## Documentation

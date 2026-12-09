@@ -2,6 +2,7 @@ import express from 'express';
 import { getQuestions, evaluateResponse } from '../controllers/interviewController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { aiLimiter } from '../middleware/rateLimit.js';
+import { aiQuota } from '../middleware/aiQuota.js';
 import { validateParams, validateBody } from '../middleware/validate.js';
 import {
   objectIdParamSchema,
@@ -18,6 +19,7 @@ router.post(
   validateParams(objectIdParamSchema),
   validateBody(interviewQuestionsBodySchema),
   aiLimiter,
+  aiQuota,
   getQuestions
 );
 router.post(
@@ -25,6 +27,7 @@ router.post(
   validateParams(objectIdParamSchema),
   validateBody(interviewEvaluateBodySchema),
   aiLimiter,
+  aiQuota,
   evaluateResponse
 );
 

@@ -194,7 +194,9 @@ Rules:
 - Access tokens are encrypted at rest with AES-256-GCM and never sent to the frontend.
 - Session cookies: `httpOnly`, `sameSite` configurable (`lax` by default), `secure` in production.
 - CORS allows one exact origin and credentials; wildcards are rejected.
-- Application-level rate limiting guards the API, authentication, and expensive AI/analysis endpoints.
+- Application-level rate limiting guards the API, authentication, and expensive AI/analysis endpoints (keyed by user id when signed in, otherwise IP).
+- Per-user AI usage is counted in MongoDB with a configurable daily cap (`AI_DAILY_CAP`).
+- Repository reads are bounded (20,000 tree entries, 200 files, 500 KB/file, 5 MB total) and GitHub/AI calls have request timeouts.
 - Repository file filtering excludes sensitive files before analysis.
 
 See [SECURITY.md](./SECURITY.md) for the full model and operational guidance.

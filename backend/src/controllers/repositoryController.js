@@ -9,6 +9,11 @@ import {
   toUserId,
 } from '../utils/ownership.js';
 
+// Tracks in-flight analyses per user for this process. Prevents a single
+// account from starting overlapping analyses (multi-instance deployments should
+// back this with a shared store).
+const runningAnalyses = new Set();
+
 export const listRepositories = async (req, res, next) => {
   try {
     if (!req.user) {
@@ -103,7 +108,7 @@ export const listRepositories = async (req, res, next) => {
   }
 };
 
-export const analyzeRepository = async (req, res, next) => {
+const analyzeRepositoryInternal = async (req, res, next) => {
   try {
     if (!req.user) {
       return res.status(401).json({ error: 'Unauthorized' });
@@ -320,6 +325,29 @@ export const analyzeRepository = async (req, res, next) => {
       stack: err.stack,
     });
     next(error);
+  }
+};
+
+export const analyzeRepository = async (req, res, next) => {
+  if (!req.user?._id) {
+    await analyzeRepositoryInternal(req, res, next);
+    return;
+  }
+
+  const key = String(req.user._id);
+  if (runningAnalyses.has(key)) {
+    res.status(409).json({
+      error: 'An analysis is already running for this account. Please wait for it to finish.',
+      code: 'ANALYSIS_IN_PROGRESS',
+    });
+    return;
+  }
+
+  runningAnalyses.add(key);
+  try {
+    await analyzeRepositoryInternal(req, res, next);
+  } finally {
+    runningAnalyses.delete(key);
   }
 };
 

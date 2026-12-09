@@ -5,6 +5,7 @@ import {
 } from '../controllers/preparationController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { aiLimiter } from '../middleware/rateLimit.js';
+import { aiQuota } from '../middleware/aiQuota.js';
 import { validateParams, validateBody, validateQuery } from '../middleware/validate.js';
 import {
   objectIdParamSchema,
@@ -27,6 +28,7 @@ router.post(
   validateParams(objectIdParamSchema),
   validateBody(preparationBodySchema),
   aiLimiter,
+  aiQuota,
   generatePreparationPlan
 );
 

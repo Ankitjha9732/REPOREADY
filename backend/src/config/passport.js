@@ -110,8 +110,17 @@ passport.deserializeUser(async (id, done) => {
       // Hand the request a detached plain object with decrypted tokens so
       // controllers can call GitHub without ever exposing ciphertext.
       user = doc.toObject();
-      user.accessToken = decryptToken(user.accessToken);
-      user.refreshToken = decryptToken(user.refreshToken);
+      try {
+        user.accessToken = decryptToken(user.accessToken);
+        user.refreshToken = decryptToken(user.refreshToken);
+      } catch {
+        // Wrong/missing key or corrupt ciphertext: treat the session as logged
+        // out instead of failing the request.
+        console.warn(
+          '[passport] Stored GitHub token could not be decrypted; treating session as logged out'
+        );
+        return done(null, false);
+      }
     } else {
       // Find in cache by matching the _id (which is a string in our mock)
       for (const [, cachedUser] of userCache.entries()) {

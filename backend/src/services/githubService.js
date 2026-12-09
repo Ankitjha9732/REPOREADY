@@ -118,6 +118,8 @@ export const IGNORED_EXTENSIONS = new Set([
 
 const MAX_FILE_SIZE_KB = 500;
 const MAX_FILES_TO_FETCH = 200;
+const MAX_TREE_ENTRIES = 20000;
+const MAX_TOTAL_CONTENT_BYTES = 5 * 1024 * 1024; // 5 MB per analysis
 const MAX_CONCURRENT_REQUESTS = 10;
 const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 1000;
@@ -455,7 +457,14 @@ export class GitHubService {
     // Step 3: Filter files locally (no API calls)
     const pathSegments = {};
 
-    for (const entry of treeData.tree) {
+    const treeEntries = Array.isArray(treeData.tree) ? treeData.tree : [];
+    if (treeEntries.length > MAX_TREE_ENTRIES) {
+      console.warn(
+        `[GitHubService] ${repoFullName}: tree has ${treeEntries.length} entries; processing first ${MAX_TREE_ENTRIES}`
+      );
+    }
+
+    for (const entry of treeEntries.slice(0, MAX_TREE_ENTRIES)) {
       if (entry.type !== 'blob') continue;
 
       const parts = entry.path.split('/');
@@ -625,7 +634,8 @@ export class GitHubService {
     cache
   ) {
     const contents = cache || new Map();
-    const filesToFetch = filePaths.filter((p) => !contents.has(p));
+    const limitedPaths = filePaths.slice(0, MAX_FILES_TO_FETCH);
+    const filesToFetch = limitedPaths.filter((p) => !contents.has(p));
 
     if (filesToFetch.length === 0) return contents;
 
@@ -640,10 +650,17 @@ export class GitHubService {
 
     const results = await runWithConcurrency(tasks, MAX_CONCURRENT_REQUESTS);
 
+    let totalBytes = 0;
+    for (const existing of contents.values()) {
+      totalBytes += Buffer.byteLength(existing, 'utf8');
+    }
+
     for (const result of results) {
-      if (result.status === 'fulfilled' && result.value.content) {
-        contents.set(result.value.file, result.value.content);
-      }
+      if (result.status !== 'fulfilled' || !result.value.content) continue;
+      const bytes = Buffer.byteLength(result.value.content, 'utf8');
+      if (totalBytes + bytes > MAX_TOTAL_CONTENT_BYTES) continue;
+      totalBytes += bytes;
+      contents.set(result.value.file, result.value.content);
     }
 
     return contents;
@@ -668,6 +685,9 @@ export class GitHubService {
     }
 
     const data = await response.json();
+    if (data && typeof data.size === 'number' && data.size > MAX_FILE_SIZE_KB * 1024) {
+      return '';
+    }
     if (data && typeof data === 'object' && 'content' in data && data.content) {
       return Buffer.from(data.content, 'base64').toString('utf-8');
     }
