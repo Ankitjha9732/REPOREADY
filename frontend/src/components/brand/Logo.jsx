@@ -6,14 +6,16 @@ const WORDMARK_TEXT = <path d="M54.72 34.07V9.93H64.818Q67.436 9.93 69.34 10.814
 
 export function Logo({ variant = 'wordmark', height = 32, className, decorative = true }) {
   const isMark = variant === 'mark';
+  const viewBox = isMark ? '11 11 109 109' : '0 0 236.8 44';
+  const [, , viewBoxWidth, viewBoxHeight] = viewBox.split(' ').map(Number);
+  const width = Math.round((height * viewBoxWidth) / viewBoxHeight);
 
   return (
     <svg
-      viewBox={isMark ? '11 11 109 109' : '0 0 236.8 44'}
-      width="auto"
+      viewBox={viewBox}
+      width={width}
       height={height}
       className={cn('block shrink-0', className)}
-      style={{ width: 'auto', height: `${height}px` }}
       aria-hidden={decorative || undefined}
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : 'RepoReady'}
