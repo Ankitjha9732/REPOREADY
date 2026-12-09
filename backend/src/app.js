@@ -16,12 +16,47 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 // Connect to MongoDB (the server still boots if the database is unavailable
 // so that health endpoints and OAuth can respond during development).
-mongoose
-  .connect(env.MONGODB_URI)
-  .then(() => console.log('Connected to MongoDB'))
-  .catch((err) => {
-    console.error('MongoDB connection error:', err);
-  });
+const MONGO_RETRY_MS = 5000;
+let mongoRetryTimer = null;
+let mongoConnecting = false;
+
+async function connectMongo() {
+  if (
+    mongoConnecting ||
+    mongoose.connection.readyState === 1 ||
+    mongoose.connection.readyState === 2
+  ) {
+    return;
+  }
+
+  mongoConnecting = true;
+  try {
+    await mongoose.connect(env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+    });
+    console.log('Connected to MongoDB');
+  } catch (err) {
+    console.error(
+      `MongoDB connection failed (${err?.name || 'Error'}); retrying in ${MONGO_RETRY_MS / 1000}s`
+    );
+    if (!mongoRetryTimer) {
+      mongoRetryTimer = setTimeout(() => {
+        mongoRetryTimer = null;
+        void connectMongo();
+      }, MONGO_RETRY_MS);
+      mongoRetryTimer.unref?.();
+    }
+  } finally {
+    mongoConnecting = false;
+  }
+}
+
+mongoose.connection.on('error', (err) => {
+  console.error(`MongoDB connection error (${err?.name || 'Error'})`);
+});
+
+void connectMongo();
 
 const app = express();
 

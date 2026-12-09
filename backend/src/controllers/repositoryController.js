@@ -9,10 +9,84 @@ import {
   toUserId,
 } from '../utils/ownership.js';
 
+const ANALYSIS_LOCK_TTL_MS = 10 * 60 * 1000;
+const STALE_PROCESSING_MS = 15 * 60 * 1000;
+
 // Tracks in-flight analyses per user for this process. Prevents a single
 // account from starting overlapping analyses (multi-instance deployments should
 // back this with a shared store).
-const runningAnalyses = new Set();
+const runningAnalyses = new Map();
+
+function isStaleProcessing(analysis, now = Date.now()) {
+  if (!analysis || analysis.analysisStatus !== 'processing') return false;
+  const timestamp = analysis.updatedAt || analysis.createdAt;
+  if (!timestamp) return false;
+  return now - new Date(timestamp).getTime() > STALE_PROCESSING_MS;
+}
+
+function toPlainRepository(repository) {
+  if (repository && typeof repository.toObject === 'function') {
+    return repository.toObject({ virtuals: true });
+  }
+  return { ...repository };
+}
+
+async function analysisStatusesFor(repositoryIds) {
+  if (repositoryIds.length === 0) return new Map();
+
+  const latest = await ProjectAnalysis.aggregate([
+    { $match: { repositoryId: { $in: repositoryIds } } },
+    { $sort: { createdAt: -1 } },
+    {
+      $group: {
+        _id: '$repositoryId',
+        analysisStatus: { $first: '$analysisStatus' },
+        updatedAt: { $first: '$updatedAt' },
+        createdAt: { $first: '$createdAt' },
+      },
+    },
+  ]);
+
+  const statuses = new Map();
+  const now = Date.now();
+  for (const item of latest) {
+    let status = item.analysisStatus || 'pending';
+    const timestamp = item.updatedAt || item.createdAt;
+    if (
+      status === 'processing' &&
+      timestamp &&
+      now - new Date(timestamp).getTime() > STALE_PROCESSING_MS
+    ) {
+      status = 'failed';
+    }
+    statuses.set(String(item._id), status);
+  }
+  return statuses;
+}
+
+async function withAnalysisStatus(repositories) {
+  const plain = repositories.map(toPlainRepository);
+
+  if (mongoose.connection.readyState !== 1) {
+    return plain.map((repository) => ({ ...repository, analysisStatus: 'unknown' }));
+  }
+
+  try {
+    const ids = plain.map((repository) => repository._id).filter(Boolean);
+    const statuses = await analysisStatusesFor(ids);
+    return plain.map((repository) => ({
+      ...repository,
+      analysisStatus: repository._id
+        ? statuses.get(String(repository._id)) ?? 'not_analyzed'
+        : 'unknown',
+    }));
+  } catch (err) {
+    console.error(
+      `[listRepositories] Failed to load analysis statuses (${err?.name || 'Error'})`
+    );
+    return plain.map((repository) => ({ ...repository, analysisStatus: 'unknown' }));
+  }
+}
 
 export const listRepositories = async (req, res, next) => {
   try {
@@ -41,7 +115,7 @@ export const listRepositories = async (req, res, next) => {
       }).sort({ updatedAt: -1 });
 
       if (cachedRepositories.length > 0) {
-        return res.json(cachedRepositories);
+        return res.json(await withAnalysisStatus(cachedRepositories));
       }
 
       const gitHubRepos = await GitHubService.getRepositories(accessToken);
@@ -84,7 +158,7 @@ export const listRepositories = async (req, res, next) => {
         cachedAt: { $gte: new Date(now - ONE_HOUR) },
       }).sort({ updatedAt: -1 });
 
-      return res.json(updatedCachedRepositories);
+      return res.json(await withAnalysisStatus(updatedCachedRepositories));
     }
 
     const gitHubRepos = await GitHubService.getRepositories(accessToken);
@@ -102,7 +176,7 @@ export const listRepositories = async (req, res, next) => {
       createdAt: repo.created_at,
     }));
 
-    return res.json(repos);
+    return res.json(await withAnalysisStatus(repos));
   } catch (error) {
     next(error);
   }
@@ -162,6 +236,26 @@ const analyzeRepositoryInternal = async (req, res, next) => {
       } catch (ghErr) {
         console.error('[analyzeRepository] GitHub repo lookup failed:', ghErr);
         return res.status(404).json({ error: 'Repository not found or access denied' });
+      }
+    }
+
+    if (isConnected && repository._id) {
+      const existingProcessing = await ProjectAnalysis.findOne({
+        repositoryId: repository._id,
+        analysisStatus: 'processing',
+      }).sort({ createdAt: -1 });
+
+      if (existingProcessing && isStaleProcessing(existingProcessing)) {
+        try {
+          await ProjectAnalysis.updateOne(
+            { _id: existingProcessing._id },
+            { $set: { analysisStatus: 'failed' } }
+          );
+        } catch (err) {
+          console.error(
+            `[analyzeRepository] Failed to mark stale analysis as failed (${err?.name || 'Error'})`
+          );
+        }
       }
     }
 
@@ -335,19 +429,43 @@ export const analyzeRepository = async (req, res, next) => {
   }
 
   const key = String(req.user._id);
-  if (runningAnalyses.has(key)) {
+  const now = Date.now();
+  const current = runningAnalyses.get(key);
+
+  if (current && now - current.startedAt < ANALYSIS_LOCK_TTL_MS) {
     res.status(409).json({
       error: 'An analysis is already running for this account. Please wait for it to finish.',
       code: 'ANALYSIS_IN_PROGRESS',
+      repositoryId: current.repositoryId,
     });
     return;
   }
 
-  runningAnalyses.add(key);
+  if (current) {
+    if (current.timer) clearTimeout(current.timer);
+    runningAnalyses.delete(key);
+  }
+
+  const entry = {
+    repositoryId: String(req.params.id),
+    startedAt: now,
+    timer: null,
+  };
+  entry.timer = setTimeout(() => {
+    if (runningAnalyses.get(key) === entry) {
+      runningAnalyses.delete(key);
+    }
+  }, ANALYSIS_LOCK_TTL_MS);
+  entry.timer.unref?.();
+  runningAnalyses.set(key, entry);
+
   try {
     await analyzeRepositoryInternal(req, res, next);
   } finally {
-    runningAnalyses.delete(key);
+    if (runningAnalyses.get(key) === entry) {
+      if (entry.timer) clearTimeout(entry.timer);
+      runningAnalyses.delete(key);
+    }
   }
 };
 
@@ -377,7 +495,22 @@ export const getAnalysis = async (req, res, next) => {
     }).sort({ createdAt: -1 });
 
     if (!latestAnalysis) {
-      return res.status(404).json({ error: 'No analysis found for this repository' });
+      return res.json({ status: 'not_analyzed', analysis: null });
+    }
+
+    let analysisStatus = latestAnalysis.analysisStatus;
+    if (isStaleProcessing(latestAnalysis)) {
+      analysisStatus = 'failed';
+      try {
+        await ProjectAnalysis.updateOne(
+          { _id: latestAnalysis._id },
+          { $set: { analysisStatus: 'failed' } }
+        );
+      } catch (err) {
+        console.error(
+          `[getAnalysis] Failed to mark stale analysis as failed (${err?.name || 'Error'})`
+        );
+      }
     }
 
     res.json({
@@ -395,7 +528,8 @@ export const getAnalysis = async (req, res, next) => {
       attackPoints: latestAnalysis.attackPoints,
       readinessScore: latestAnalysis.readinessScore,
       aiReport: latestAnalysis.aiReport ?? undefined,
-      analysisStatus: latestAnalysis.analysisStatus,
+      analysisStatus,
+      status: analysisStatus,
       createdAt: latestAnalysis.createdAt,
       updatedAt: latestAnalysis.updatedAt,
     });
