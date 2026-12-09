@@ -3,12 +3,18 @@ import { Link } from 'react-router-dom';
 import { buttonVariants } from '../ui';
 import { cn } from '../../utils/cn';
 import { GithubIcon } from '../icons/GithubIcon';
+import { Logo } from '../brand/Logo';
 import { Reveal } from './Reveal';
 
 function Footer() {
   return (
     <section id="get-started" className="py-24 sm:py-32 bg-bg" aria-labelledby="cta-heading">
       <div className="container-narrow text-center">
+        <div className="mb-10 flex justify-center">
+          <Link to="/" aria-label="RepoReady home">
+            <Logo variant="wordmark" height={30} decorative />
+          </Link>
+        </div>
         <Reveal>
           <h2 id="cta-heading" className="heading-2 text-text">
             Ready to defend your code?

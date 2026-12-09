@@ -5,7 +5,24 @@ export const THEMES = ['dark', 'light'];
 const THEME_KEY = 'repoready-theme';
 const DEFAULT_THEME = 'dark';
 
+const THEME_COLORS = {
+  dark: '#09090b',
+  light: '#f6f1e7',
+};
+
 const listeners = new Set();
+
+const applyThemeToDom = (next) => {
+  const root = document.documentElement;
+  root.dataset.theme = next;
+  root.dataset.accent = 'violet';
+  root.style.colorScheme = next;
+  root.style.backgroundColor = THEME_COLORS[next];
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+    const key = meta.getAttribute('data-theme-color');
+    meta.setAttribute('content', THEME_COLORS[key] ?? THEME_COLORS[next]);
+  });
+};
 
 const readStoredTheme = () => {
   try {
@@ -27,19 +44,13 @@ const readDomTheme = () => {
 let theme = readDomTheme();
 
 if (typeof document !== 'undefined') {
-  const root = document.documentElement;
-  root.dataset.theme = theme;
-  root.dataset.accent = 'violet';
-  root.style.colorScheme = theme;
+  applyThemeToDom(theme);
 }
 
 const apply = (next) => {
   theme = next;
   if (typeof document !== 'undefined') {
-    const root = document.documentElement;
-    root.dataset.theme = next;
-    root.dataset.accent = 'violet';
-    root.style.colorScheme = next;
+    applyThemeToDom(next);
   }
   try {
     localStorage.setItem(THEME_KEY, next);

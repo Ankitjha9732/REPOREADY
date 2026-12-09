@@ -22,7 +22,7 @@ export function SkeletonText({ lines = 3, className, ...props }) {
 
 export function SkeletonCard({ className, ...props }) {
   return (
-    <div className={cn('rounded-xl bg-bg-card border border-border p-6 space-y-4', className)} {...props}>
+    <div className={cn('rounded-3xl bg-bg-card border border-border p-6 space-y-4', className)} {...props}>
       <div className="flex items-center justify-between">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-5 w-20" />

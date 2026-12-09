@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { GithubIcon } from '../../components/icons/GithubIcon';
-import { BrandMark } from '../../components/brand/BrandMark';
+import { Logo } from '../../components/brand/Logo';
 import { ShieldCheck } from 'lucide-react';
 import { Button, Card, ErrorState } from '../../components/ui';
 import FadeContent from '../../components/reactbits/FadeContent';
@@ -35,7 +35,7 @@ export function LoginPage() {
       <FadeContent className="relative w-full max-w-md" duration={400} blur={false}>
         <Card variant="elevated" padding="lg" className="w-full">
           <div className="mb-8 text-center">
-            <BrandMark size="lg" iconOnly className="mx-auto mb-6" tileClassName="rounded-xl" />
+            <Logo variant="mark" height={52} className="mx-auto mb-6" decorative={false} />
             <h1 className="heading-4 text-text">Sign in to RepoReady</h1>
             <p className="body mt-2 text-text-muted">Know your code before you defend it.</p>
           </div>

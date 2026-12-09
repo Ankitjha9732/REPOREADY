@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
-import Repository from '../models/Repository.js';
 import ProjectAnalysis from '../models/ProjectAnalysis.js';
 import { getAIService } from '../services/ai/aiService.js';
+import { requireOwnedRepository } from '../utils/ownership.js';
 
 const QUESTION_BANK = {
   'project-overview': [
@@ -160,23 +160,11 @@ export const getQuestions = async (req, res, next) => {
     }
 
     const user = req.user;
-    const userIdRaw = user._id;
-    if (!userIdRaw) {
+    if (!user._id) {
       return res.status(401).json({ error: 'Invalid session' });
     }
 
-    const repoId = req.params.id;
-    if (!mongoose.Types.ObjectId.isValid(repoId)) {
-      return res.status(400).json({ error: 'Invalid repository ID' });
-    }
-
-    const repository = await Repository.findOne({
-      _id: new mongoose.Types.ObjectId(repoId),
-      userId: new mongoose.Types.ObjectId(String(userIdRaw)),
-    });
-    if (!repository) {
-      return res.status(404).json({ error: 'Repository not found' });
-    }
+    const { repository } = await requireOwnedRepository(user, req.params.id);
 
     const analysis = await ProjectAnalysis.findOne({
       repositoryId: repository._id,
@@ -230,6 +218,8 @@ export const evaluateResponse = async (req, res, next) => {
     if (!question || !answer) {
       return res.status(400).json({ error: 'Question and answer are required' });
     }
+
+    await requireOwnedRepository(req.user, req.params.id);
 
     const ai = getAIService();
     let evaluation = null;

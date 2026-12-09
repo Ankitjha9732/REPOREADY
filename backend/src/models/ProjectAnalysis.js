@@ -3,6 +3,11 @@ import mongoose, { Schema } from 'mongoose';
 // ProjectAnalysis schema
 const ProjectAnalysisSchema = new Schema(
   {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      index: true,
+    },
     repositoryId: {
       type: Schema.Types.ObjectId,
       ref: 'Repository',

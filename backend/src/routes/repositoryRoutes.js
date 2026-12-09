@@ -1,18 +1,20 @@
 import express from 'express';
-import { z } from 'zod';
 import {
   listRepositories,
   analyzeRepository,
   getAnalysis,
 } from '../controllers/repositoryController.js';
+import { requireAuth } from '../middleware/auth.js';
+import { aiLimiter } from '../middleware/rateLimit.js';
 import { validateParams } from '../middleware/validate.js';
+import { repoIdParamSchema } from '../validation/schemas.js';
 
 const router = express.Router();
 
-const idParamSchema = z.object({ id: z.string().min(1) });
+router.use(requireAuth);
 
 router.get('/', listRepositories);
-router.get('/:id/analysis', validateParams(idParamSchema), getAnalysis);
-router.post('/:id/analyze', validateParams(idParamSchema), analyzeRepository);
+router.get('/:id/analysis', validateParams(repoIdParamSchema), getAnalysis);
+router.post('/:id/analyze', validateParams(repoIdParamSchema), aiLimiter, analyzeRepository);
 
 export default router;

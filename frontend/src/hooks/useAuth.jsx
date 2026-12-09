@@ -41,7 +41,7 @@ export function AuthProvider({ children }) {
       setUser(null);
       // Clear all cached repository/analysis data from previous user
       queryClient.clear();
-      window.location.href = '/login';
+      window.location.replace('/');
     }
   }, [queryClient]);
 

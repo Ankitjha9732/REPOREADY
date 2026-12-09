@@ -21,16 +21,22 @@ client in `services/api.js`. Package manager: npm. Design rules live in
 - Use theme tokens (`brand-*`, surface colors, shadows) and `cn()`.
   Never hardcode colors.
 - Icons: Lucide only (custom GithubIcon already exists).
+- Use the `Logo` component from `src/components/brand/Logo.jsx` for every brand mark; never inline or copy logo SVGs elsewhere.
 - Animation: Framer Motion is already installed. Do not add a second
   animation library when avoidable. Install gsap, three, ogl, etc. only
   when a chosen React Bits component truly requires them.
 - Landing sections go in `components/landing/`, pages in `pages/<name>/`.
 - Keep `PublicNavbar` as one fixed, full-width header with two states: a
   transparent row at the top and a rounded glass bar after ~24px of scroll.
-  Reuse `BrandMark`, the hero's `container-wide` container, and theme tokens.
+  Reuse `Logo`, the hero's `container-wide` container, and theme tokens.
   It is prop-driven (`brandName`, `brandHref`, `links`, `githubHref`,
   `ctaLabel`, `ctaHref`); the GitHub repo button shows a live, cached star count
   from the public API. No fake counts, accent picker, or swatch.
+- The landing showcase lives in `components/landing/ProductShowcase.jsx` and
+  owns the `#example` anchor (Preview is `#what-you-get`). Keep it CSS-only (no
+  second WebGL canvas), use the `x-ray.json` / Analysis / Interview topics cards,
+  and preserve the 1024–1920px scaling plus the under-768px stacked layout.
+  `FadeContent` drives the card entrances; respect `prefers-reduced-motion`.
 - Every data-driven view keeps loading, error and empty states.
 - Never import from `src/mocks/` in services or production code.
 

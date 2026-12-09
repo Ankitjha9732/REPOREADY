@@ -38,6 +38,12 @@ export const IGNORED_DIRS = new Set([
   'assets',
   'images',
   'fonts',
+  // credential / key material directories
+  '.aws',
+  '.ssh',
+  '.gnupg',
+  '.docker',
+  '.kube',
 ]);
 
 export const IGNORED_FILES = new Set([
@@ -115,25 +121,92 @@ const MAX_FILES_TO_FETCH = 200;
 const MAX_CONCURRENT_REQUESTS = 10;
 const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 1000;
+const GITHUB_REQUEST_TIMEOUT_MS = 20000;
 
-// Fallback static token for development
-const FALLBACK_TOKEN = process.env.GITHUB_PAT || process.env.GITHUB_TOKEN;
+const IGNORED_FILES_LOWER = new Set(
+  Array.from(IGNORED_FILES, (name) => name.toLowerCase())
+);
+const IGNORED_DIRS_LOWER = new Set(
+  Array.from(IGNORED_DIRS, (name) => name.toLowerCase())
+);
 
+// File patterns that must never be sent to a third-party AI provider.
+const SENSITIVE_EXTENSIONS = new Set([
+  '.pem',
+  '.key',
+  '.p12',
+  '.pfx',
+  '.jks',
+  '.keystore',
+  '.crt',
+  '.csr',
+  '.der',
+  '.pkcs12',
+  '.ovpn',
+]);
+
+const SENSITIVE_EXACT_NAMES = new Set([
+  '.env',
+  '.npmrc',
+  '.pypirc',
+  '.netrc',
+  '.htpasswd',
+  '.git-credentials',
+  'credentials',
+  'credentials.json',
+  'secrets',
+  'secrets.json',
+  'secrets.yml',
+  'secrets.yaml',
+  'id_rsa',
+  'id_dsa',
+  'id_ecdsa',
+  'id_ed25519',
+]);
+
+const SAFE_ENV_EXAMPLES = new Set([
+  '.env.example',
+  '.env.sample',
+  '.env.template',
+  '.env.dist',
+  '.env.example.local',
+]);
+
+export function isSensitiveFileName(name) {
+  const lower = String(name).toLowerCase();
+
+  if (SAFE_ENV_EXAMPLES.has(lower)) return false;
+  if (SENSITIVE_EXACT_NAMES.has(lower)) return true;
+  if (lower.startsWith('.env.') || lower.startsWith('.env-')) return true;
+  if (/^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/.test(lower)) return true;
+  if (/^(service[-_]?account|gcp[-_]?key|firebase[-_]?adminsdk).*\.json$/.test(lower)) return true;
+
+  const dotIndex = lower.lastIndexOf('.');
+  const ext = dotIndex >= 0 ? lower.slice(dotIndex) : '';
+  if (SENSITIVE_EXTENSIONS.has(ext)) return true;
+
+  return false;
+}
+
+// Fallback static token intentionally removed: every GitHub request must use
+// the authenticated user's own token.
 function isRateLimitError(error) {
   return error instanceof Error && 'status' in error && (error.status === 403 || error.status === 429);
 }
 
-function shouldIncludeFile(name, size) {
-  if (IGNORED_FILES.has(name)) return false;
-  const dotIndex = name.lastIndexOf('.');
-  const ext = dotIndex >= 0 ? name.slice(dotIndex).toLowerCase() : '';
+export function shouldIncludeFile(name, size) {
+  const lower = String(name).toLowerCase();
+  if (IGNORED_FILES_LOWER.has(lower)) return false;
+  if (isSensitiveFileName(name)) return false;
+  const dotIndex = lower.lastIndexOf('.');
+  const ext = dotIndex >= 0 ? lower.slice(dotIndex) : '';
   if (ext && IGNORED_EXTENSIONS.has(ext)) return false;
   if (size && size > MAX_FILE_SIZE_KB * 1024) return false;
   return true;
 }
 
-function shouldIncludeDir(name) {
-  return !IGNORED_DIRS.has(name);
+export function shouldIncludeDir(name) {
+  return !IGNORED_DIRS_LOWER.has(String(name).toLowerCase());
 }
 
 function sleep(ms) {
@@ -183,8 +256,10 @@ async function fetchWithRetry(
   let lastError = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), GITHUB_REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetch(url, options);
+      const response = await fetch(url, { ...options, signal: controller.signal });
 
       // Check for rate limiting
       if (response.status === 403 || response.status === 429) {
@@ -238,6 +313,8 @@ async function fetchWithRetry(
         await sleep(delay);
         continue;
       }
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -245,7 +322,10 @@ async function fetchWithRetry(
 }
 
 function getAuthHeaders(token) {
-  const tokenToUse = FALLBACK_TOKEN || token.trim();
+  const tokenToUse = typeof token === 'string' ? token.trim() : '';
+  if (!tokenToUse) {
+    throw new Error('Missing GitHub access token for this request');
+  }
   return {
     Authorization: `token ${tokenToUse}`,
     Accept: 'application/vnd.github.v3+json',

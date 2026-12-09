@@ -2,13 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/repoready-favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="RepoReady analyzes your GitHub repository and prepares you to defend your code in technical interviews."
+    />
+    <meta
+      name="theme-color"
+      content="#09090b"
+      media="(prefers-color-scheme: dark)"
+      data-theme-color="dark"
+    />
+    <meta
+      name="theme-color"
+      content="#f6f1e7"
+      media="(prefers-color-scheme: light)"
+      data-theme-color="light"
+    />
     <script>
       (function () {
         var root = document.documentElement;
         var themes = ['dark', 'light'];
         var theme = 'dark';
+        var colors = { dark: '#09090b', light: '#f6f1e7' };
         try {
           var savedTheme = localStorage.getItem('repoready-theme');
           if (themes.indexOf(savedTheme) !== -1) theme = savedTheme;
@@ -18,9 +35,17 @@
         root.dataset.theme = theme;
         root.dataset.accent = 'violet';
         root.style.colorScheme = theme;
+        root.style.backgroundColor = colors[theme];
+        Array.prototype.forEach.call(
+          document.querySelectorAll('meta[name="theme-color"]'),
+          function (meta) {
+            var key = meta.getAttribute('data-theme-color');
+            meta.setAttribute('content', colors[key] || colors[theme]);
+          }
+        );
       })();
     </script>
-    <title>frontend</title>
+    <title>RepoReady</title>
   </head>
   <body>
     <div id="root"></div>

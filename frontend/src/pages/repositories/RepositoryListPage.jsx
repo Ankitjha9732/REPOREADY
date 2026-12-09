@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   Check,
   FolderGit2,
+  Lock,
   RefreshCw,
   Search,
 } from 'lucide-react';
@@ -80,6 +81,16 @@ export function RepositoryListPage() {
     const langs = repositories.map((r) => r.language).filter((l) => Boolean(l));
     return [...new Set(langs)].sort();
   }, [repositories]);
+
+  const hasPrivateRepos = useMemo(
+    () => repositories.some((repo) => repo.visibility === 'private'),
+    [repositories]
+  );
+
+  const enablePrivateRepos = () => {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+    window.location.href = `${backendUrl}/api/auth/github/login?scope=private`;
+  };
 
   const filtered = useMemo(() => {
     let repos = repositories.filter((repo) =>
@@ -190,9 +201,22 @@ export function RepositoryListPage() {
             Select a repository to run a deep analysis and build your knowledge map.
           </p>
         </div>
-        <Badge variant="neutral" size="lg" className="self-start sm:self-auto">
-          {repositories.length} linked
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Badge variant="neutral" size="lg">
+            {repositories.length} linked
+          </Badge>
+          {!hasPrivateRepos && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={enablePrivateRepos}
+              title="Re-authorize with GitHub to include private repositories"
+            >
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              Enable private repos
+            </Button>
+          )}
+        </div>
       </header>
 
       <Card variant="subtle" padding="sm">

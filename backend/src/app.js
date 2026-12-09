@@ -1,6 +1,6 @@
+import { env } from './config/env.js';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import mongoose from 'mongoose';
@@ -9,43 +9,51 @@ import authRoutes from './routes/authRoutes.js';
 import repositoryRoutes from './routes/repositoryRoutes.js';
 import interviewRoutes from './routes/interviewRoutes.js';
 import preparationRoutes from './routes/preparationRoutes.js';
+import { sanitizeRequest } from './middleware/sanitize.js';
+import { originCheck } from './middleware/originCheck.js';
+import { apiLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
-
-// Load environment variables
-dotenv.config();
 
 // Connect to MongoDB (the server still boots if the database is unavailable
 // so that health endpoints and OAuth can respond during development).
 mongoose
-  .connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/readydb')
+  .connect(env.MONGODB_URI)
   .then(() => console.log('Connected to MongoDB'))
   .catch((err) => {
     console.error('MongoDB connection error:', err);
   });
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+
+// Honour an explicit proxy configuration so secure cookies and client IPs work
+// correctly behind a reverse proxy in production.
+if (env.TRUST_PROXY !== false) {
+  app.set('trust proxy', env.TRUST_PROXY);
+}
 
 // Middleware
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: env.CORS_ORIGIN,
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
+app.use(sanitizeRequest);
+app.use(originCheck);
 
 // Session support (required by passport.session())
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || 'dev-session-secret',
+    secret: env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      sameSite: env.COOKIE_SAMESITE,
+      secure: env.NODE_ENV === 'production',
+      domain: env.COOKIE_DOMAIN,
       maxAge: 1000 * 60 * 60 * 24,
     },
   })
@@ -65,6 +73,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Routes
+app.use('/api', apiLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/repositories', repositoryRoutes);
 app.use('/api/interview', interviewRoutes);
@@ -74,8 +83,8 @@ app.use('/api/preparation', preparationRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+app.listen(env.PORT, () => {
+  console.log(`Server is running on port ${env.PORT}`);
 });
 
 export default app;

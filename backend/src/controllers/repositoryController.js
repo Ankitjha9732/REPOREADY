@@ -3,6 +3,11 @@ import Repository from '../models/Repository.js';
 import ProjectAnalysis from '../models/ProjectAnalysis.js';
 import { GitHubService } from '../services/githubService.js';
 import { AnalysisService } from '../services/analysisService.js';
+import {
+  findOwnedRepository,
+  parseRepoId,
+  toUserId,
+} from '../utils/ownership.js';
 
 export const listRepositories = async (req, res, next) => {
   try {
@@ -117,34 +122,33 @@ export const analyzeRepository = async (req, res, next) => {
     const repoId = req.params.id;
 
     let repository = null;
+    let parsed = null;
 
     if (isConnected) {
-      const userId = new mongoose.Types.ObjectId(String(userIdRaw));
-      const isObjectId = mongoose.Types.ObjectId.isValid(repoId);
-      const found = isObjectId
-        ? await Repository.findOne({
-            _id: new mongoose.Types.ObjectId(repoId),
-            userId,
-          })
-        : await Repository.findOne({
-            githubRepoId: Number(repoId),
-            userId,
-          });
-      if (found) {
-        repository = { _id: found._id, fullName: found.fullName, name: found.name };
-        if (!isObjectId) {
-          req.params.id = found._id.toString();
+      const owned = await findOwnedRepository(user, repoId);
+      parsed = owned.parsed;
+      if (owned.repository) {
+        repository = {
+          _id: owned.repository._id,
+          fullName: owned.repository.fullName,
+          name: owned.repository.name,
+        };
+        if (parsed.kind === 'githubId') {
+          req.params.id = owned.repository._id.toString();
         }
       }
+    } else {
+      parsed = parseRepoId(String(repoId));
     }
 
     if (!repository) {
-      const githubRepoId = Number(repoId);
-      if (!Number.isFinite(githubRepoId)) {
+      // A repository that is not cached can still be analyzed directly by its
+      // numeric GitHub id — but only through this user's own access token.
+      if (!parsed || parsed.kind !== 'githubId') {
         return res.status(404).json({ error: 'Repository not found or access denied' });
       }
       try {
-        const gh = await GitHubService.getRepository(accessToken, githubRepoId);
+        const gh = await GitHubService.getRepository(accessToken, parsed.value);
         repository = {
           _id: new mongoose.Types.ObjectId(),
           fullName: gh.fullName,
@@ -162,6 +166,7 @@ export const analyzeRepository = async (req, res, next) => {
     if (isConnected) {
       try {
         const analysis = new ProjectAnalysis({
+          userId: toUserId(user),
           repositoryId: repository._id,
           technologies: [],
           dependencies: [],
@@ -304,7 +309,7 @@ export const analyzeRepository = async (req, res, next) => {
       }
 
       return res.status(500).json({
-        error: 'Analysis failed. ' + msg,
+        error: 'Analysis failed. Please try again later.',
         code: 'ANALYSIS_FAILED',
       });
     }
@@ -330,27 +335,11 @@ export const getAnalysis = async (req, res, next) => {
     }
 
     const user = req.user;
-    const userIdRaw = user._id;
-    if (!userIdRaw) {
+    if (!user._id) {
       return res.status(401).json({ error: 'Invalid user session' });
     }
 
-    const userId = new mongoose.Types.ObjectId(String(userIdRaw));
-
-    const repoId = req.params.id;
-    const isObjectId = mongoose.Types.ObjectId.isValid(repoId);
-    const repository = isObjectId
-      ? await Repository.findOne({
-          _id: new mongoose.Types.ObjectId(repoId),
-          userId,
-        })
-      : await Repository.findOne({
-          githubRepoId: Number(repoId),
-          userId,
-        });
-    if (!isObjectId && repository) {
-      req.params.id = repository._id.toString();
-    }
+    const { repository } = await findOwnedRepository(user, req.params.id);
     if (!repository) {
       return res.status(404).json({ error: 'Repository not found or access denied' });
     }

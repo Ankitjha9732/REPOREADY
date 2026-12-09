@@ -4,7 +4,7 @@ import { ProjectAnalysisPreview } from './ProjectAnalysisPreview';
 
 function Preview() {
   return (
-    <section id="example" className="scroll-mt-4 py-24 sm:py-32 bg-bg-elevated/30" aria-labelledby="preview-heading">
+    <section id="what-you-get" className="landing-band scroll-mt-4 py-24 sm:py-32 bg-bg-elevated/30" aria-labelledby="preview-heading">
       <div className="container-wide">
         <Reveal>
           <div className="mx-auto mb-16 max-w-3xl text-center">

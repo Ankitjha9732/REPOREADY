@@ -27,7 +27,7 @@ export const Textarea = forwardRef(
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            'w-full rounded-lg border bg-bg-elevated px-3 py-3 text-sm text-text placeholder:text-text-subtle resize-y min-h-[100px]',
+            'textarea-field w-full rounded-lg border bg-bg-elevated px-3 py-3 text-sm text-text placeholder:text-text-subtle resize-y min-h-[100px]',
             'transition-all duration-200 hover:border-border-strong caret-accent-text',
             'focus:outline-none focus:ring-2 focus:ring-accent-ring focus:ring-offset-2 focus:ring-offset-bg',
             'disabled:cursor-not-allowed disabled:opacity-50',

@@ -13,9 +13,9 @@ export const buttonVariants = cva(
         brand:
           'bg-live-accent-solid text-live-accent-on-solid hover:bg-live-accent-solid-hover active:bg-live-accent-solid-active shadow-sm shadow-live-accent-ring/20 focus-visible:ring-live-accent-ring disabled:bg-bg-hover disabled:text-text-subtle disabled:shadow-none',
         secondary:
-          'bg-bg-elevated text-text hover:bg-bg-hover active:bg-bg-active border border-border',
+          'btn-control bg-bg-elevated text-text hover:bg-bg-hover active:bg-bg-active border border-border',
         outline:
-          'border border-border bg-transparent text-text hover:bg-bg-hover active:bg-bg-active',
+          'btn-control border border-border bg-transparent text-text hover:bg-bg-hover active:bg-bg-active',
         ghost: 'text-text-muted hover:bg-bg-hover active:bg-bg-active',
         danger: 'bg-danger-600 text-white hover:bg-danger-500 active:bg-danger-700 shadow-sm shadow-danger-500/20',
         success: 'bg-accent-600 text-white hover:bg-accent-500 active:bg-accent-700 shadow-sm shadow-accent-500/20',

@@ -1,17 +1,23 @@
 import passport from 'passport';
+import { env } from '../config/env.js';
 import { toPublicUser } from '../utils/publicUser.js';
 
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const FRONTEND_URL = env.FRONTEND_URL;
+
+const PUBLIC_SCOPE = ['user:email', 'public_repo'];
+const PRIVATE_SCOPE = ['user:email', 'repo'];
 
 /**
  * Start GitHub OAuth. Redirects to GitHub with the requested scopes.
  * Set selectAccount=true to force GitHub to show the account picker.
+ * Set scope=private to request access to private repositories (opt-in).
  */
 export const githubLogin = (req, res) => {
   const selectAccount = req.query.selectAccount === 'true';
+  const wantPrivate = req.query.scope === 'private';
 
   const options = {
-    scope: ['user:email', 'repo'],
+    scope: wantPrivate ? PRIVATE_SCOPE : PUBLIC_SCOPE,
   };
 
   if (selectAccount) {
@@ -64,9 +70,10 @@ export const logout = (req, res, next) => {
       // Clear the session cookie
       res.clearCookie('connect.sid', {
         httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
+        sameSite: env.COOKIE_SAMESITE,
+        secure: env.NODE_ENV === 'production',
         path: '/',
+        domain: env.COOKIE_DOMAIN,
       });
 
       res.json({ success: true, message: 'Logged out successfully' });

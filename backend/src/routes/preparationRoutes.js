@@ -1,9 +1,33 @@
 import express from 'express';
-import { getPreparationPlan, generatePreparationPlan } from '../controllers/preparationController.js';
+import {
+  getPreparationPlan,
+  generatePreparationPlan,
+} from '../controllers/preparationController.js';
+import { requireAuth } from '../middleware/auth.js';
+import { aiLimiter } from '../middleware/rateLimit.js';
+import { validateParams, validateBody, validateQuery } from '../middleware/validate.js';
+import {
+  objectIdParamSchema,
+  preparationQuerySchema,
+  preparationBodySchema,
+} from '../validation/schemas.js';
 
 const router = express.Router();
 
-router.get('/:id/plan', getPreparationPlan);
-router.post('/:id/plan', generatePreparationPlan);
+router.use(requireAuth);
+
+router.get(
+  '/:id/plan',
+  validateParams(objectIdParamSchema),
+  validateQuery(preparationQuerySchema),
+  getPreparationPlan
+);
+router.post(
+  '/:id/plan',
+  validateParams(objectIdParamSchema),
+  validateBody(preparationBodySchema),
+  aiLimiter,
+  generatePreparationPlan
+);
 
 export default router;

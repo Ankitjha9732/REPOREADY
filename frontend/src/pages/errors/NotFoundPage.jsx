@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Home, Terminal } from 'lucide-react';
 import { MarketingLayout } from '../../layouts/MarketingLayout';
 import { Badge, Button } from '../../components/ui';
+import { Logo } from '../../components/brand/Logo';
 import FadeContent from '../../components/reactbits/FadeContent';
 
 const backgroundStyle = {
@@ -36,6 +37,10 @@ export function NotFoundPage() {
 
         <div className="relative mx-auto flex min-h-[72vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center sm:px-6">
           <FadeContent duration={400} blur={false}>
+            <div className="mb-6 flex justify-center">
+              <Logo variant="mark" height={56} decorative={false} />
+            </div>
+
             <Badge variant="neutral" size="lg" dot className="font-mono uppercase tracking-wider">
               Error 404
             </Badge>

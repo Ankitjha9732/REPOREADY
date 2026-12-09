@@ -1,9 +1,31 @@
 import express from 'express';
 import { getQuestions, evaluateResponse } from '../controllers/interviewController.js';
+import { requireAuth } from '../middleware/auth.js';
+import { aiLimiter } from '../middleware/rateLimit.js';
+import { validateParams, validateBody } from '../middleware/validate.js';
+import {
+  objectIdParamSchema,
+  interviewQuestionsBodySchema,
+  interviewEvaluateBodySchema,
+} from '../validation/schemas.js';
 
 const router = express.Router();
 
-router.post('/:id/questions', getQuestions);
-router.post('/:id/evaluate', evaluateResponse);
+router.use(requireAuth);
+
+router.post(
+  '/:id/questions',
+  validateParams(objectIdParamSchema),
+  validateBody(interviewQuestionsBodySchema),
+  aiLimiter,
+  getQuestions
+);
+router.post(
+  '/:id/evaluate',
+  validateParams(objectIdParamSchema),
+  validateBody(interviewEvaluateBodySchema),
+  aiLimiter,
+  evaluateResponse
+);
 
 export default router;

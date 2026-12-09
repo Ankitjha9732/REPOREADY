@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
-import { BrandMark } from '../brand/BrandMark';
+import { Logo } from '../brand/Logo';
 import { GithubIcon } from '../icons/GithubIcon';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { useGithubStars } from '../../hooks/useGithubStars';
@@ -11,7 +11,7 @@ import { cn } from '../../utils/cn';
 const DEFAULT_LINKS = [
   { id: 'how-it-works', label: 'How it works', href: '#how-it-works' },
   { id: 'features', label: 'Features', href: '#features' },
-  { id: 'example', label: 'Example', href: '#example' },
+  { id: 'example', label: 'Example', href: '#what-you-get' },
 ];
 
 const FOCUSABLE = 'a[href], button:not([disabled]):not([tabindex="-1"])';
@@ -20,10 +20,10 @@ const SCROLL_THRESHOLD = 24;
 const navButtonBase =
   'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] font-semibold transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 const navIconBase =
-  'inline-flex h-9 items-center justify-center rounded-[10px] bg-bg-elevated/70 text-text-muted transition-colors duration-150 hover:bg-bg-hover/80 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+  'nav-control inline-flex h-9 items-center justify-center rounded-[10px] bg-bg-elevated/70 text-text-muted transition-colors duration-150 hover:bg-bg-hover/80 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 const navIconButton = `${navIconBase} w-9`;
 const navRepoButton = `${navIconBase} gap-1 px-2.5 text-[12px] font-semibold tabular-nums`;
-const navSecondary = 'bg-bg-elevated/70 text-text hover:bg-bg-hover/80';
+const navSecondary = 'nav-control bg-bg-elevated/70 text-text hover:bg-bg-hover/80';
 const navPrimary =
   'nav-cta-glow bg-live-accent-solid text-live-accent-on-solid hover:bg-live-accent-solid-hover active:bg-live-accent-solid-active';
 const mobileButton = 'h-10 w-full rounded-[10px]';
@@ -226,16 +226,12 @@ export function PublicNavbar({
               className="flex min-w-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
               aria-label={`${brandName} home`}
             >
-              <BrandMark
-                name={brandName}
-                iconClassName="h-[38px] w-[38px]"
-                wordmarkClassName="text-[15px] font-semibold tracking-tight"
-              />
+              <Logo variant="wordmark" height={28} decorative className="-ml-[2px]" />
             </Link>
 
             <span
               aria-hidden="true"
-              className="hidden select-none text-sm font-medium text-text-subtle md:inline"
+              className="hidden select-none text-base font-medium leading-none text-text-subtle md:inline"
             >
               /
             </span>
@@ -311,7 +307,7 @@ export function PublicNavbar({
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="container-wide md:hidden"
           >
-            <div className="mt-3 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-3xl border border-border bg-surface/95 p-4 shadow-elevated backdrop-blur-xl">
+            <div className="nav-sheet mt-3 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-3xl border border-border bg-surface/95 p-4 shadow-elevated backdrop-blur-xl">
               <div className="flex flex-col">
                 {links.map((link) => {
                   const sectionId =

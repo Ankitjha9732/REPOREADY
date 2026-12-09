@@ -33,7 +33,7 @@ export const Input = forwardRef(
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             className={cn(
-              'h-10 w-full rounded-lg border bg-bg-elevated text-text placeholder:text-text-subtle',
+              'input-field h-10 w-full rounded-lg border bg-bg-elevated text-text placeholder:text-text-subtle',
               'transition-all duration-200 hover:border-border-strong caret-accent-text',
               'focus:outline-none focus:ring-2 focus:ring-accent-ring focus:ring-offset-2 focus:ring-offset-bg',
               'disabled:cursor-not-allowed disabled:opacity-50',

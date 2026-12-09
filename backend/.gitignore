@@ -6,7 +6,10 @@ dist/
 
 # Environment variables (never commit secrets)
 .env
+.env.*
+!.env.example
 .env.local
+cookies.txt
 
 # Logs
 *.log

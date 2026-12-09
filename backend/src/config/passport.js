@@ -1,10 +1,9 @@
 import passport from 'passport';
 import { Strategy as GitHubStrategy } from 'passport-github2';
 import User from '../models/User.js';
-import dotenv from 'dotenv';
 import mongoose from 'mongoose';
-
-dotenv.config();
+import { env } from './env.js';
+import { encryptToken, decryptToken } from '../utils/tokenCrypto.js';
 
 // In-memory store for development when MongoDB is not connected
 const userCache = new Map();
@@ -17,10 +16,14 @@ function isMongoDBConnected() {
 // GitHub OAuth strategy
 const githubStrategy = new GitHubStrategy(
   {
-    clientID: process.env.GITHUB_CLIENT_ID,
-    clientSecret: process.env.GITHUB_CLIENT_SECRET,
-    callbackURL: process.env.GITHUB_CALLBACK_URL,
-    scope: ['user:email', 'repo'], // We'll need repo scope to access repositories
+    clientID: env.GITHUB_CLIENT_ID,
+    clientSecret: env.GITHUB_CLIENT_SECRET,
+    callbackURL: env.GITHUB_CALLBACK_URL,
+    // Least-privilege default. Private repositories are opt-in via the
+    // ?scope=private re-authorization flow (classic OAuth has no read-only
+    // repository scope; `public_repo` still permits writes to public repos).
+    scope: ['user:email', 'public_repo'],
+    state: true,
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
@@ -28,12 +31,12 @@ const githubStrategy = new GitHubStrategy(
       const githubId = profile.id;
 
       if (isMongoDBConnected()) {
-        // Use MongoDB
+        // Use MongoDB (tokens are encrypted at rest)
         user = await User.findOne({ githubId });
         if (user) {
           // Update tokens if they exist
-          user.accessToken = accessToken;
-          user.refreshToken = refreshToken ?? user.refreshToken;
+          user.accessToken = encryptToken(accessToken);
+          if (refreshToken) user.refreshToken = encryptToken(refreshToken);
           await user.save();
         } else {
           // Create new user
@@ -42,12 +45,12 @@ const githubStrategy = new GitHubStrategy(
             username: profile.username ?? '',
             email: profile.emails?.[0]?.value ?? '',
             avatar: profile.photos?.[0]?.value ?? '',
-            accessToken,
-            refreshToken,
+            accessToken: encryptToken(accessToken),
+            refreshToken: refreshToken ? encryptToken(refreshToken) : undefined,
           });
         }
       } else {
-        // Use in-memory cache
+        // Use in-memory cache (development only; never persisted)
         user = userCache.get(githubId);
         if (user) {
           // Update tokens
@@ -100,7 +103,15 @@ passport.deserializeUser(async (id, done) => {
   try {
     let user;
     if (isMongoDBConnected()) {
-      user = await User.findById(new mongoose.Types.ObjectId(id));
+      const doc = await User.findById(new mongoose.Types.ObjectId(id));
+      if (!doc) {
+        return done(new Error('User not found'), null);
+      }
+      // Hand the request a detached plain object with decrypted tokens so
+      // controllers can call GitHub without ever exposing ciphertext.
+      user = doc.toObject();
+      user.accessToken = decryptToken(user.accessToken);
+      user.refreshToken = decryptToken(user.refreshToken);
     } else {
       // Find in cache by matching the _id (which is a string in our mock)
       for (const [, cachedUser] of userCache.entries()) {

@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { buttonVariants } from '../ui';
 import { cn } from '../../utils/cn';
 import { GithubIcon } from '../icons/GithubIcon';
 import BlurText from '../reactbits/BlurText';
+import FadeContent from '../reactbits/FadeContent';
 import StarBorder from '../reactbits/StarBorder';
-import { ProjectAnalysisPreview } from './ProjectAnalysisPreview';
+import { ProductShowcase } from './ProductShowcase';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { useTheme } from '../../hooks/useTheme';
@@ -45,8 +46,7 @@ const supportsWebGL2 = () => {
 };
 
 const dotGridStyle = {
-  backgroundImage:
-    'radial-gradient(color-mix(in srgb, var(--color-brand-300) 22%, transparent) 1px, transparent 1px)',
+  backgroundImage: 'radial-gradient(var(--hero-dot) 1px, transparent 1px)',
   backgroundSize: '24px 24px',
   WebkitMaskImage: 'radial-gradient(ellipse 80% 85% at 82% 0%, black 10%, transparent 72%)',
   maskImage: 'radial-gradient(ellipse 80% 85% at 82% 0%, black 10%, transparent 72%)',
@@ -174,13 +174,21 @@ function Hero() {
     <section
       ref={sectionRef}
       id="top"
-      className="relative isolate flex min-h-screen items-center overflow-hidden border-b border-border/50 bg-bg pt-24 pb-12 sm:pt-28 sm:pb-16 lg:pt-32 lg:pb-20"
+      className="relative isolate flex min-h-screen items-start overflow-hidden border-b border-border/50 bg-bg pb-12 sm:pb-16 lg:pb-20"
+      style={{ paddingTop: 'calc(var(--nav-h) + clamp(2.5rem, 4vw, 4.5rem))' }}
       aria-labelledby="hero-heading"
     >
       <div className="pointer-events-none absolute inset-0 -z-10" style={dotGridStyle} aria-hidden="true" />
 
       {theme === 'light' ? (
-        <div className="aurora-light-wash pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
+        <div
+          className="hero-light-wash pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+          aria-hidden="true"
+        >
+          <span className="hero-blob hero-blob-lavender" />
+          <span className="hero-blob hero-blob-peach" />
+          <span className="hero-blob hero-blob-mint" />
+        </div>
       ) : showAurora ? (
         <div className="pointer-events-none absolute inset-0 -z-10 opacity-50" style={auroraMaskStyle}>
           <Suspense fallback={null}>
@@ -218,73 +226,90 @@ function Hero() {
         aria-hidden="true"
       />
 
-      <div className="container-wide relative z-10 w-full py-6 sm:py-8">
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 xl:gap-20">
-          <div className="w-full max-w-2xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 px-3 py-1 font-mono text-xs font-medium text-accent-text">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Understand your repo
-            </div>
+      <div className="container-wide relative z-10 w-full pb-6 sm:pb-8">
+        <FadeContent
+          className="hero-label-fade mb-5"
+          delay={0}
+          duration={reduceMotion ? 0 : 550}
+          initialOpacity={reduceMotion ? 1 : 0}
+          easing="cubic-bezier(0.16, 1, 0.3, 1)"
+        >
+          <a
+            data-hero="label"
+            href="#how-it-works"
+            className="hero-label"
+            aria-label="Defend your repo"
+          >
+            <span className="hero-label-chip">Defend</span>
+            <span className="hero-label-serif">your repo</span>
+            <ArrowRight className="hero-label-arrow" aria-hidden="true" />
+          </a>
+        </FadeContent>
 
-            <h1 id="hero-heading" className="sr-only">
-              Know your code before you defend it
-            </h1>
-            <div aria-hidden="true">
-              <BlurText
-                text="Know your code before you defend it"
-                className="heading-1 mt-1 max-w-[16ch] text-left text-text text-balance"
-                animateBy="words"
-                delay={90}
-                trigger="load"
-                stepDuration={0.45}
-                blur={10}
-                distance={32}
-              />
-            </div>
-
-            <p className="body-copy mt-6 max-w-xl text-base sm:text-lg">
-              Connect a GitHub repo to understand your code and prepare to explain it in interviews.
-            </p>
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <StarBorder
-                as={Link}
-                to="/login"
-                theme={theme}
-                color="var(--live-accent-light)"
-                trailColor="var(--live-accent-light)"
-                duration={5}
-                thickness={1.5}
-                radius={12}
-                stars={1}
-                glow={0.45}
-                hover="brighten"
-                sparkle={false}
-                clickPulse={false}
-                backgroundColor="var(--live-accent-solid)"
-                textColor="var(--live-accent-on-solid)"
-                borderColor="var(--live-accent-light)"
-                className="h-12 rounded-xl text-base font-medium shadow-sm shadow-live-accent-ring/20"
-              >
-                <GithubIcon size={20} />
-                Connect GitHub
-              </StarBorder>
-              <a
-                href="#how-it-works"
-                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-12 w-full sm:w-auto')}
-              >
-                See how it works
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-
-          <div className="flex justify-center lg:justify-end">
-            <div className="w-full max-w-xl">
-              <ProjectAnalysisPreview showCoverage={false} compact />
-            </div>
+        <div className="max-w-4xl">
+          <h1 id="hero-heading" className="sr-only">
+            Know your code before you defend it
+          </h1>
+          <div aria-hidden="true">
+            <BlurText
+              text="Know your code before you defend it"
+              className="hero-heading text-left text-text"
+              animateBy="words"
+              delay={90}
+              trigger="load"
+              stepDuration={0.45}
+              blur={10}
+              distance={32}
+            />
           </div>
         </div>
+
+        <div
+          data-hero="cta"
+          className="mt-6 flex flex-col gap-6 lg:mt-11 lg:grid lg:w-full lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-x-12 lg:[grid-template-areas:'buttons_subhead']"
+        >
+          <p
+            data-hero="subhead"
+            className="hero-subhead text-left lg:justify-self-end lg:self-end lg:[grid-area:subhead]"
+          >
+            Connect a GitHub repo to understand your code and prepare to explain it in
+            interviews.
+          </p>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:[grid-area:buttons]">
+            <StarBorder
+              as={Link}
+              to="/login"
+              theme={theme}
+              color="var(--live-accent-light)"
+              trailColor="var(--live-accent-light)"
+              duration={5}
+              thickness={1.5}
+              radius={12}
+              stars={1}
+              glow={0.45}
+              hover="brighten"
+              sparkle={false}
+              clickPulse={false}
+              backgroundColor="var(--live-accent-solid)"
+              textColor="var(--live-accent-on-solid)"
+              borderColor="var(--live-accent-light)"
+              className="h-12 rounded-xl text-base font-medium shadow-sm shadow-live-accent-ring/20"
+            >
+              <GithubIcon size={20} />
+              Connect GitHub
+            </StarBorder>
+            <a
+              href="#how-it-works"
+              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-12 w-full sm:w-auto')}
+            >
+              See how it works
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+
+        <ProductShowcase />
       </div>
     </section>
   );

@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import { LayoutDashboard, FolderGit2, BookOpen, Target, LogOut, Menu, X } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { Avatar, Button, Dropdown } from '../components/ui';
-import { BrandMark } from '../components/brand/BrandMark';
+import { Logo } from '../components/brand/Logo';
 import { useAuth } from '../hooks/useAuth';
 
 const navItems = [
@@ -47,7 +47,6 @@ export function AppLayout() {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
   };
 
   const userMenuItems = [
@@ -65,9 +64,9 @@ export function AppLayout() {
           <Link
             to="/dashboard"
             className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-            aria-label="RepoReady dashboard"
+            aria-label="RepoReady home"
           >
-            <BrandMark wordmarkClassName="text-lg" />
+            <Logo variant="wordmark" height={28} decorative className="-ml-[2px]" />
           </Link>
 
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">
