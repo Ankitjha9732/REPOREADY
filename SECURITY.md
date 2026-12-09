@@ -66,8 +66,11 @@ npm run migrate:encrypt-tokens
   fallback for anonymous requests.
 - A per-user daily cap on AI-backed requests is stored in MongoDB
   (`AI_DAILY_CAP`, default 100).
-- Only one repository analysis may run per user at a time (in-process guard;
-  multi-instance deployments should back it with a shared store).
+- Only one repository analysis may run per user at a time (in-process guard
+  with a 10-minute TTL; conflicts return `409` with `ANALYSIS_IN_PROGRESS` and
+  the running `repositoryId`; multi-instance deployments should back it with a
+  shared store). A `ProjectAnalysis` left in `processing` for more than 15
+  minutes is treated as stale and failed.
 
 ### Repository data handling
 

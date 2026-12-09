@@ -191,6 +191,10 @@ Rules:
 - State-changing requests are checked against the configured frontend origin.
 - Centralized 404 + error handler keeps stack traces out of responses.
 - Repository and analysis endpoints scope queries by `userId` (access control) and return `404` for other users' resources.
+- `GET /api/repositories/:id/analysis` returns `200 { status: "not_analyzed", analysis: null }` for an owned repository with no analysis. A `processing` record older than 15 minutes is treated as failed.
+- Repository lists include `analysisStatus`, resolved for all repositories in one aggregate query. Dashboard and analysis list views fetch detail lazily with a concurrency limit of 3.
+- Analysis starts are guarded by a per-user in-process lock with a 10-minute TTL. Conflicts return `409` with `code: ANALYSIS_IN_PROGRESS` and the running `repositoryId`.
+- MongoDB connection failures are logged without connection details and retried every 5 seconds until connected.
 - Access tokens are encrypted at rest with AES-256-GCM and never sent to the frontend.
 - Session cookies: `httpOnly`, `sameSite` configurable (`lax` by default), `secure` in production.
 - CORS allows one exact origin and credentials; wildcards are rejected.
