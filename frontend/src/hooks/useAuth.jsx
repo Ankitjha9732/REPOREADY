@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import api from '../services/api';
+import api, { setSessionExpiredHandler } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -27,6 +27,16 @@ export function AuthProvider({ children }) {
       setLoading(false);
     }
   }, []);
+
+  // Session expired (401 on a protected call): drop user state and all
+  // cached data so no stale content survives the redirect to /login.
+  useEffect(() => {
+    const unregister = setSessionExpiredHandler(() => {
+      setUser(null);
+      queryClient.clear();
+    });
+    return unregister;
+  }, [queryClient]);
 
   useEffect(() => {
     void fetchUser();

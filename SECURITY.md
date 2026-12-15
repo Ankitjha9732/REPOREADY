@@ -24,10 +24,27 @@ private repository contents in reports.
 
 ### Authentication and sessions
 
-- Passport GitHub OAuth with `state: true` for CSRF protection of the OAuth flow.
-- Server-side sessions with `httpOnly` cookies.
-- Configurable `sameSite` (`lax` by default) and `secure` cookies in production.
-- Logout destroys the server session and clears the cookie.
+- Passport GitHub OAuth with `state: true` for CSRF protection of the OAuth flow;
+  a missing or wrong `state` is rejected before any callback processing.
+- Server-side sessions with `httpOnly` cookies, persisted in MongoDB through
+  `connect-mongo` on the shared Mongoose connection, so sessions survive server
+  restarts and work across instances.
+- The session store fails closed: while MongoDB is unreachable, session lookups
+  time out and requests are treated as unauthenticated — there is no in-memory
+  fallback. Production startup fails fast if the store cannot be reached.
+- Session ids are regenerated on login (session-fixation defence) and the old
+  session is destroyed in the store.
+- Post-login redirects only accept a validated relative `from` path (same-origin,
+  single leading `/`, no scheme, `//`, backslashes, or control characters);
+  anything else falls back to the dashboard.
+- Cookie and store lifetime share `SESSION_TTL` seconds (default 604800 = 7
+  days); `sameSite` is configurable (`lax` by default) and cookies are `secure`
+  in production.
+- Logout destroys the stored session and clears the cookie (`repoready.sid`).
+- The frontend treats a `401` on protected calls as session expiry: it clears
+  auth state and the TanStack Query cache once (single-flight guard) and
+  redirects to `/login?from=...&reason=expired`. The initial `/api/auth/me`
+  probe and the logout call are exempt, and public pages never redirect.
 
 ### Tokens at rest
 
@@ -96,14 +113,53 @@ npm run migrate:encrypt-tokens
 | --- | --- |
 | `NODE_ENV` | `production` |
 | `SESSION_SECRET` | At least 32 random characters |
-| `MONGODB_URI` | Set |
+| `MONGODB_URI` | Set (also stores sessions) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Set |
 | `GITHUB_CALLBACK_URL` | Exact callback URL registered with GitHub |
 | `CORS_ORIGIN` | Exact frontend origin, no wildcard |
 | `TOKEN_ENC_KEY` | 32 bytes as 64 hex chars or base64 |
 
 Optional: `COOKIE_SAMESITE` (`lax` by default), `COOKIE_DOMAIN`, `TRUST_PROXY`
-(defaults to `1` in production), `FRONTEND_URL`, `PORT`.
+(defaults to `1` in production), `FRONTEND_URL`, `PORT` (default `5002`),
+`SESSION_TTL` (session lifetime in seconds, default `604800`).
+
+## Security regression checks
+
+Run the backend security checks with:
+
+```bash
+cd backend
+npm run test:security
+```
+
+The script uses Node's built-in test runner and `fetch` (no extra packages).
+By default it runs in **stubbed-DB mode**: no database connection is made and
+database-backed behaviour is exercised with in-process stubs, so it is safe to
+run anywhere.
+
+To run the integration variants against a real MongoDB, pass `--real-db`:
+
+```bash
+node scripts/security-check.js --real-db
+```
+
+Real-DB mode never touches the configured development/production data. It
+derives a separate database named `<current-db>_security_test` from
+`MONGODB_URI` and refuses to run unless the resulting name contains `test`.
+The fixtures it creates are removed afterwards.
+
+The checks cover: 401 on protected routes, cross-user 404s, NoSQL operator and
+prototype-pollution payload rejection, 413 request-size limits, 429 rate
+limiting, token-free responses, repository file-filter bypass cases, AI output
+schema rejection, analysis-lock release (success, error, abort, and the
+10-minute timeout TTL), `GET /api/repositories/:id/analysis` returning the
+`not_analyzed` response instead of 503, quota/store-unavailable behaviour, and
+the AES-256-GCM token round trip. Session/OAuth checks cover persistence across
+a simulated restart, logout invalidation, forged and wrong cookies, store
+outage returning `401` without an in-memory fallback, session-id regeneration
+on login, OAuth `state` rejection, session documents containing no tokens,
+and `from`/`returnTo` path validation on both frontend and backend. The script
+never prints tokens, cookies, secrets, or connection strings.
 
 ## Operational recommendations
 

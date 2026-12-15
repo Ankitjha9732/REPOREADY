@@ -139,6 +139,7 @@
 
 :root {
   --nav-h: 62px;
+  --dropdown-duration: 150ms;
   --logo-main: #f4f4f5;
   --logo-node: #34d399;
   --logo-text: #fafafa;

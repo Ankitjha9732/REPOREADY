@@ -162,6 +162,35 @@ Reuse these instead of one-off markup. They are exported from
 `Tooltip`, `Accordion`, and `Modal` are exported but not currently consumed by
 a page; they remain part of the kit. `Separator` is used by `Dropdown`.
 
+## Dropdown menu (`Dropdown`)
+
+The shared `components/ui/Dropdown.jsx` primitive portals the menu to
+`document.body`, positions it 4px below the trigger with its right edge aligned
+to the trigger's right edge, and clamps or flips it inside an 8px viewport
+margin. Position is measured in a layout effect before the first visible frame,
+so there is no flash or jump. `AnimatePresence` keeps the menu mounted until
+the exit finishes.
+
+Motion timing is defined once by `--dropdown-duration` in `:root`
+(`frontend/src/index.css`, default `150ms`) and read by the primitive:
+
+- **Open:** opacity `0 → 1`, scale `0.95 → 1`, y `-8px → 0`, transform-origin
+  `top right`, easing `cubic-bezier(0.25, 0.1, 0.25, 1)`.
+- **Close:** opacity `→ 0`, scale `→ 0.95`, no translate; same duration and
+  easing.
+- **Reduced motion:** opacity-only fade over 100ms; no transform.
+- Only transform and opacity animate; no blur animation.
+
+The panel is 256px wide (min 220px, max 280px), 8px padding, 16px radius, a 1px
+`border` at 60%, `surface-elevated` at 95% with `backdrop-blur-sm` and a solid
+fallback, plus `shadow-elevated`. Items use 4px gaps, 12px padding, 12px radius,
+a transparent 1px border, a 44px minimum height on touch, and token hover/focus
+fills with a faint border and small shadow. The account trigger adds a chevron
+that rotates 180° over 200ms while open. The account menu contains only the
+signed-in header, a GitHub profile link (opens in a new tab with
+`rel="noopener noreferrer"`), a gradient divider, and the destructive sign-out
+row. Preparation stays reachable from its existing page links, not this menu.
+
 ## React Bits (`frontend/src/components/reactbits/`)
 
 | File | Used by | Notes |

@@ -60,6 +60,7 @@ Express 4 Backend (JavaScript, ES modules)
 │   └── errors/      # NotFoundPage
 ├── routes/          # createBrowserRouter with code-split routes + ProtectedRoute
 ├── services/        # API client (axios with credentials)
+├── config/          # api.js — single API base URL (VITE_BACKEND_URL)
 ├── lib/             # QueryClient
 ├── mocks/           # development.js — development-only, currently unreferenced
 └── utils/           # cn() utility
@@ -104,12 +105,13 @@ Express 4 Backend (JavaScript, ES modules)
 │           └── groq.js          # Groq adapter
 ├── utils/
 │   ├── AppError.js              # Custom error class
+│   ├── analysisLock.js          # Per-user analysis lock (10-minute TTL)
 │   ├── ownership.js             # User-scoped resource lookups
 │   ├── publicUser.js            # Safe user serializer
 │   └── tokenCrypto.js           # AES-256-GCM token encryption
 ├── validation/
 │   └── schemas.js               # Strict request schemas
-└── app.js                       # Express bootstrap
+└── app.js                       # Express bootstrap (health, routing, graceful shutdown)
 ```
 
 ## Data Flow
@@ -196,7 +198,7 @@ Rules:
 - Analysis starts are guarded by a per-user in-process lock with a 10-minute TTL. Conflicts return `409` with `code: ANALYSIS_IN_PROGRESS` and the running `repositoryId`.
 - MongoDB connection failures are logged without connection details and retried every 5 seconds until connected.
 - Access tokens are encrypted at rest with AES-256-GCM and never sent to the frontend.
-- Session cookies: `httpOnly`, `sameSite` configurable (`lax` by default), `secure` in production.
+- Session cookies: `httpOnly`, `sameSite` configurable (`lax` by default), `secure` in production. Sessions are stored in MongoDB (`connect-mongo`, sharing the Mongoose connection) with `SESSION_TTL`-aligned cookie and store expiry (default 7 days). The store fails closed when the database is unreachable — requests become 401 instead of falling back to memory — and production fails fast at startup if the store is unavailable. Login regenerates the session id, post-login redirects accept only validated relative `from` paths, and the frontend clears auth state and the query cache once and redirects to `/login?reason=expired` on a `401`.
 - CORS allows one exact origin and credentials; wildcards are rejected.
 - Application-level rate limiting guards the API, authentication, and expensive AI/analysis endpoints (keyed by user id when signed in, otherwise IP).
 - Per-user AI usage is counted in MongoDB with a configurable daily cap (`AI_DAILY_CAP`).

@@ -4,8 +4,7 @@ import { Logo } from '../../components/brand/Logo';
 import { ShieldCheck } from 'lucide-react';
 import { Button, Card, ErrorState } from '../../components/ui';
 import FadeContent from '../../components/reactbits/FadeContent';
-
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:5002';
+import { API_BASE_URL } from '../../config/api';
 
 const backgroundStyle = {
   backgroundImage:
@@ -13,13 +12,17 @@ const backgroundStyle = {
 };
 
 export function LoginPage() {
-  const [error, setError] = useState(
-    new URLSearchParams(window.location.search).get('error') === 'oauth'
-  );
+  const searchParams = new URLSearchParams(window.location.search);
+  const returnTo = searchParams.get('from');
+  const [error, setError] = useState(searchParams.get('error') === 'oauth');
+  const expired = searchParams.get('reason') === 'expired';
 
   const handleGitHubLogin = (selectAccount = false) => {
-    const params = selectAccount ? '?selectAccount=true' : '';
-    window.location.href = `${BACKEND_URL}/api/auth/github/login${params}`;
+    const params = new URLSearchParams();
+    if (selectAccount) params.set('selectAccount', 'true');
+    if (returnTo) params.set('from', returnTo);
+    const query = params.toString();
+    window.location.href = `${API_BASE_URL}/api/auth/github/login${query ? `?${query}` : ''}`;
   };
 
   const handleRetry = () => {
@@ -39,6 +42,14 @@ export function LoginPage() {
             <h1 className="heading-4 text-text">Sign in to RepoReady</h1>
             <p className="body mt-2 text-text-muted">Know your code before you defend it.</p>
           </div>
+
+          {expired && (
+            <ErrorState
+              className="mb-6 px-4 py-6"
+              title="Session expired"
+              message="Your session has expired. Sign in again to pick up where you left off."
+            />
+          )}
 
           {error && (
             <ErrorState

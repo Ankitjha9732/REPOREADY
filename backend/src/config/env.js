@@ -7,7 +7,7 @@ dotenv.config();
 
 const RawSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().max(65535).default(5000),
+  PORT: z.coerce.number().int().positive().max(65535).default(5002),
   MONGODB_URI: z.string().trim().optional(),
   SESSION_SECRET: z.string().optional(),
   GITHUB_CLIENT_ID: z.string().trim().optional(),
@@ -17,6 +17,7 @@ const RawSchema = z.object({
   CORS_ORIGIN: z.string().trim().optional(),
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   COOKIE_DOMAIN: z.string().trim().optional(),
+  SESSION_TTL: z.coerce.number().int().positive().max(31536000).optional(),
   TRUST_PROXY: z.string().trim().optional(),
   TOKEN_ENC_KEY: z.string().trim().optional(),
   AI_DAILY_CAP: z.coerce.number().int().positive().max(10000).default(100),
@@ -108,6 +109,9 @@ assertTokenKey(raw.TOKEN_ENC_KEY);
 
 const MONGODB_URI = raw.MONGODB_URI || 'mongodb://localhost:27017/readydb';
 const TRUST_PROXY = parseTrustProxy(raw.TRUST_PROXY, production);
+// Session lifetime in seconds; shared by the cookie maxAge and the session
+// store TTL so an expired cookie and an expired stored session line up.
+const SESSION_TTL = raw.SESSION_TTL ?? 604800; // 7 days
 
 if (raw.COOKIE_SAMESITE === 'none' && !production) {
   console.warn('[config] COOKIE_SAMESITE=none requires HTTPS; browsers may reject it in local development');
@@ -125,6 +129,7 @@ export const env = Object.freeze({
   CORS_ORIGIN,
   COOKIE_SAMESITE: raw.COOKIE_SAMESITE,
   COOKIE_DOMAIN: raw.COOKIE_DOMAIN || undefined,
+  SESSION_TTL,
   TRUST_PROXY,
   TOKEN_ENC_KEY: raw.TOKEN_ENC_KEY || '',
   AI_DAILY_CAP: raw.AI_DAILY_CAP,

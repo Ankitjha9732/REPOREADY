@@ -203,6 +203,8 @@ export function shouldIncludeFile(name, size) {
   const dotIndex = lower.lastIndexOf('.');
   const ext = dotIndex >= 0 ? lower.slice(dotIndex) : '';
   if (ext && IGNORED_EXTENSIONS.has(ext)) return false;
+  // Multi-dot minified suffixes are not a plain extension match.
+  if (lower.endsWith('.min.js') || lower.endsWith('.min.css')) return false;
   if (size && size > MAX_FILE_SIZE_KB * 1024) return false;
   return true;
 }

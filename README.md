@@ -37,9 +37,11 @@ npm install
 Copy `backend/.env.example` to `backend/.env` and fill in the values:
 
 - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` from your GitHub OAuth App.
-- `GITHUB_CALLBACK_URL` (local: `http://localhost:5000/api/auth/github/callback`).
+- `GITHUB_CALLBACK_URL` (local: `http://localhost:5002/api/auth/github/callback`).
 - `MONGODB_URI`.
 - `SESSION_SECRET` — at least 32 random characters in production.
+- `SESSION_TTL` — optional session lifetime in seconds (default `604800` =
+  7 days); sets both the cookie max-age and the session-store TTL.
 - `CORS_ORIGIN` — the exact frontend origin (no wildcard).
 - `TOKEN_ENC_KEY` — a 32-byte key used to encrypt GitHub tokens at rest
   (required in production). Generate one with:
@@ -63,6 +65,11 @@ Start the API:
 npm run dev
 ```
 
+`npm run dev` uses Node's built-in `--watch`, so code changes restart the
+server automatically. Changes to `.env` are not watched; restart the server
+manually after editing `.env`. The API listens on port `5002` by default
+(`PORT` in `backend/.env`).
+
 ### 2. Frontend
 
 ```bash
@@ -71,7 +78,7 @@ npm install
 ```
 
 Copy `frontend/.env.example` to `frontend/.env` and set `VITE_BACKEND_URL`
-(local: `http://localhost:5000`), then:
+(local: `http://localhost:5002`), then:
 
 ```bash
 npm run dev
@@ -92,8 +99,9 @@ you are comfortable with that.
 
 | Location    | Command                        | Description                          |
 | ----------- | ------------------------------ | ------------------------------------ |
-| `backend/`  | `npm run dev`                  | Start the API                        |
+| `backend/`  | `npm run dev`                  | Start the API (watch mode)           |
 | `backend/`  | `npm start`                    | Start the API (production)           |
+| `backend/`  | `npm run test:security`        | Run the security regression checks   |
 | `backend/`  | `npm run migrate:encrypt-tokens` | Encrypt existing stored tokens     |
 | `frontend/` | `npm run dev`                  | Start the Vite dev server            |
 | `frontend/` | `npm run build`                | Production build                     |
@@ -107,7 +115,8 @@ See [SECURITY.md](./SECURITY.md). Highlights:
 - Every repository and analysis request is scoped to the authenticated user.
 - Inputs are validated with Zod; errors never leak stack traces.
 - Session cookies are `httpOnly`, configurable `sameSite`, and `secure` in
-  production.
+  production. Sessions live in MongoDB (`connect-mongo`) so they survive
+  restarts, and the store fails closed when the database is down.
 - Rate limiting protects the API, authentication, and AI-backed endpoints.
 - AI usage is capped per user per day (`AI_DAILY_CAP`, default 100).
 - Repository data sent to AI providers is treated as untrusted input.

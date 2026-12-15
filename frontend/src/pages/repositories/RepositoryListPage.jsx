@@ -11,6 +11,7 @@ import {
   Search,
 } from 'lucide-react';
 import api from '../../services/api';
+import { API_BASE_URL } from '../../config/api';
 import { RepositoryCard } from '../../components/repository/RepositoryCard';
 import {
   Badge,
@@ -88,8 +89,7 @@ export function RepositoryListPage() {
   );
 
   const enablePrivateRepos = () => {
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
-    window.location.href = `${backendUrl}/api/auth/github/login?scope=private`;
+    window.location.href = `${API_BASE_URL}/api/auth/github/login?scope=private`;
   };
 
   const filtered = useMemo(() => {

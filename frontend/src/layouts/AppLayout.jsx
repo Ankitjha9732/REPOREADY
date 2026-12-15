@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
-import { LayoutDashboard, FolderGit2, BookOpen, Target, LogOut, Menu, X } from 'lucide-react';
+import { Outlet, useLocation, Link } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  FolderGit2,
+  BookOpen,
+  Target,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  ExternalLink,
+} from 'lucide-react';
+import { useReducedMotion } from 'framer-motion';
 import { cn } from '../utils/cn';
 import { Avatar, Button, Dropdown } from '../components/ui';
 import { Logo } from '../components/brand/Logo';
@@ -14,8 +25,8 @@ const navItems = [
 
 export function AppLayout() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const reduceMotion = useReducedMotion();
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuButtonRef = useRef(null);
   const headerRef = useRef(null);
@@ -50,7 +61,12 @@ export function AppLayout() {
   };
 
   const userMenuItems = [
-    { label: 'Preparation', icon: <Target className="h-4 w-4" />, onClick: () => navigate('/preparation') },
+    {
+      label: 'GitHub profile',
+      icon: <ExternalLink className="h-4 w-4" />,
+      href: `https://github.com/${encodeURIComponent(user?.username ?? '')}`,
+      external: true,
+    },
     { divider: true },
     { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, onClick: handleLogout, danger: true },
   ];
@@ -93,16 +109,34 @@ export function AppLayout() {
 
           <div className="ml-auto flex items-center gap-2">
             {user && (
-              <div className="hidden md:block">
+              <div>
                 <Dropdown
                   align="end"
+                  header={
+                    <div className="min-w-0">
+                      <p className="text-xs text-text-muted">Signed in as</p>
+                      <p className="mt-0.5 truncate text-sm font-medium text-text">{user.username}</p>
+                      {user.email && (
+                        <p className="mt-0.5 truncate text-xs text-text-muted">{user.email}</p>
+                      )}
+                    </div>
+                  }
                   trigger={
                     <button
                       type="button"
-                      className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text-muted transition-colors hover:bg-bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                      className="inline-flex min-w-0 items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-sm text-text-muted transition-all duration-200 hover:border-border-strong/70 hover:bg-bg-hover hover:text-text hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
                     >
-                      <Avatar src={user.avatar} name={user.username} alt={user.username} size="sm" />
-                      <span className="max-w-[10rem] truncate font-medium text-text">{user.username}</span>
+                      <Avatar src={user.avatar} name={user.username} alt={user.username} size="sm" className="shrink-0" />
+                      <span className="hidden min-w-0 max-w-[6rem] truncate font-medium text-text min-[380px]:inline sm:max-w-[8rem] lg:max-w-[10rem]">
+                        {user.username}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          'h-4 w-4 shrink-0 text-text-subtle transition-transform duration-200',
+                          !reduceMotion && 'group-data-[state=open]:rotate-180'
+                        )}
+                        aria-hidden="true"
+                      />
                     </button>
                   }
                   items={userMenuItems}

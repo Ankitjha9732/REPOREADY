@@ -8,14 +8,12 @@ import {
   parseRepoId,
   toUserId,
 } from '../utils/ownership.js';
+import {
+  acquireAnalysisLock,
+  releaseAnalysisLock,
+} from '../utils/analysisLock.js';
 
-const ANALYSIS_LOCK_TTL_MS = 10 * 60 * 1000;
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
-
-// Tracks in-flight analyses per user for this process. Prevents a single
-// account from starting overlapping analyses (multi-instance deployments should
-// back this with a shared store).
-const runningAnalyses = new Map();
 
 function isStaleProcessing(analysis, now = Date.now()) {
   if (!analysis || analysis.analysisStatus !== 'processing') return false;
@@ -429,43 +427,21 @@ export const analyzeRepository = async (req, res, next) => {
   }
 
   const key = String(req.user._id);
-  const now = Date.now();
-  const current = runningAnalyses.get(key);
+  const lock = acquireAnalysisLock(key, req.params.id);
 
-  if (current && now - current.startedAt < ANALYSIS_LOCK_TTL_MS) {
+  if (!lock.acquired) {
     res.status(409).json({
       error: 'An analysis is already running for this account. Please wait for it to finish.',
       code: 'ANALYSIS_IN_PROGRESS',
-      repositoryId: current.repositoryId,
+      repositoryId: lock.repositoryId,
     });
     return;
   }
 
-  if (current) {
-    if (current.timer) clearTimeout(current.timer);
-    runningAnalyses.delete(key);
-  }
-
-  const entry = {
-    repositoryId: String(req.params.id),
-    startedAt: now,
-    timer: null,
-  };
-  entry.timer = setTimeout(() => {
-    if (runningAnalyses.get(key) === entry) {
-      runningAnalyses.delete(key);
-    }
-  }, ANALYSIS_LOCK_TTL_MS);
-  entry.timer.unref?.();
-  runningAnalyses.set(key, entry);
-
   try {
     await analyzeRepositoryInternal(req, res, next);
   } finally {
-    if (runningAnalyses.get(key) === entry) {
-      if (entry.timer) clearTimeout(entry.timer);
-      runningAnalyses.delete(key);
-    }
+    releaseAnalysisLock(key, lock.entry);
   }
 };
 

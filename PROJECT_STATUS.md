@@ -6,7 +6,7 @@ _Last updated: Phase 11 — Complete MVP_
 
 ### Phase 1 — Foundation
 - Monorepo layout: `frontend/` + `backend/` with separate `package.json` builds.
-- Environment configuration: root `.env.example`, `backend/.env.example`, `frontend/.env.example`.
+- Environment configuration: `backend/.env.example`, `frontend/.env.example`.
 - Frontend: React 19 + Vite 8 + JavaScript (JSX) + Tailwind CSS v4, design system (10 components), code-split routes, TanStack Query, Framer Motion animations.
 - Backend: Express 5 + JavaScript, MongoDB/Mongoose, Passport GitHub OAuth, session support, Zod validation, centralized error handling.
 - Documentation: README.md, ARCHITECTURE.md, PROJECT_STATUS.md.
