@@ -12,6 +12,7 @@ export { Modal } from './Modal';
 export { Separator } from './Separator';
 export { Avatar, AvatarGroup } from './Avatar';
 export { Dropdown } from './Dropdown';
+export { MorphMenu } from './MorphMenu';
 export { Tooltip } from './Tooltip';
 export { Tabs, TabPanels, TabPanel } from './Tabs';
 export { Accordion, AccordionItem } from './Accordion';

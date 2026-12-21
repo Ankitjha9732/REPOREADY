@@ -53,7 +53,7 @@ function QuestionCard({ question, answer, onAnswerChange, onSubmit, evaluating, 
 
   return (
     <Card variant="elevated" className="animate-fade-in">
-      <div className="space-y-6 p-5 sm:p-6">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" size="sm">
             <CategoryIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -64,11 +64,11 @@ function QuestionCard({ question, answer, onAnswerChange, onSubmit, evaluating, 
           )}
         </div>
 
-        <div>
-          <h2 className="heading-4 text-text">{question.question}</h2>
+        <div className="space-y-2">
+          <h2 className="text-xl font-semibold text-truncate truncate text-text line-clamp-1 max-md:whitespace-normal max-md:line-clamp-none" style={{ fontSize: 'clamp(1.25rem, 5.5vw, 1.75rem)', lineHeight: '1.25' }}>{question.question}</h2>
           {context && (
-            <p className="body mt-2 flex items-start gap-2 text-text-muted">
-              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" />
+            <p className="text-sm text-text-muted">
+              <Lightbulb className="mr-2 h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" />
               {context}
             </p>
           )}
@@ -79,8 +79,9 @@ function QuestionCard({ question, answer, onAnswerChange, onSubmit, evaluating, 
           value={answer}
           onChange={(event) => onAnswerChange(event.target.value)}
           placeholder="Type your answer here…"
-          rows={7}
+          rows={6}
           disabled={evaluating}
+          className="min-h-[60px] min-w-0 text-sm max-xl:text-base text-text placeholder:text-text-subtle resize-y"
           hint="Reference real files, decisions, and trade-offs from your project."
         />
 
@@ -124,7 +125,7 @@ function EvaluationCard({ evaluation, onNext, isLast }) {
 
   return (
     <Card variant="default" className="animate-fade-in">
-      <div className="space-y-5 p-5 sm:p-6">
+      <div className="space-y-5 p-0 md:p-6">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400 ring-1 ring-inset ring-brand-500/20">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
@@ -452,7 +453,7 @@ export function InterviewPage() {
         </Button>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-bg-elevated px-4 py-3">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-bg-elevated px-4 py-3">
         <div className="flex items-center gap-3">
           <Bot className="h-5 w-5 text-brand-400" aria-hidden="true" />
           <div>

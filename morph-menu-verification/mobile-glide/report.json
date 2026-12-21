@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-12-15T20:12:44.092Z",
+  "base": "http://127.0.0.1:5174",
+  "totals": {
+    "checks": 8,
+    "passed": 7,
+    "failed": 1
+  },
+  "failed": [
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "first animation frame no jump (rAF series)",
+      "pass": false,
+      "detail": "frames=34 firstMoveDelta=2.14 maxFrameDelta=34.61 firstWidths=[44,44,44,44,44,44,44,46]"
+    }
+  ],
+  "checks": [
+    {
+      "menu": "public",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "first animation frame no jump (rAF series)",
+      "pass": true,
+      "detail": "frames=35 firstMoveDelta=13.94 maxFrameDelta=31.77 firstWidths=[44,44,44,44,44,44,44,45]"
+    },
+    {
+      "menu": "public",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "default indicator on active row (app) / none-or-active (public)",
+      "pass": true,
+      "detail": "indicatorRows=[\"How it works\"]"
+    },
+    {
+      "menu": "public",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "indicator glides to hovered row 2",
+      "pass": true,
+      "detail": "hover row=Features indicator=[\"Features\"]"
+    },
+    {
+      "menu": "public",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "indicator settles on hovered row 3",
+      "pass": true,
+      "detail": "hover row=Example indicator=[\"Example\"]"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "first animation frame no jump (rAF series)",
+      "pass": false,
+      "detail": "frames=34 firstMoveDelta=2.14 maxFrameDelta=34.61 firstWidths=[44,44,44,44,44,44,44,46]"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "default indicator on active row (app) / none-or-active (public)",
+      "pass": true,
+      "detail": "indicatorRows=[\"Dashboard\"]"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "indicator glides to hovered row 2",
+      "pass": true,
+      "detail": "hover row=Repositories indicator=[\"Repositories\"]"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "indicator settles on hovered row 3",
+      "pass": true,
+      "detail": "hover row=Analyses indicator=[\"Analyses\"]"
+    }
+  ],
+  "screenshots": [
+    "public-390x844-dark-midmorph-120ms.png",
+    "public-390x844-dark-indicator-glide-120ms.png",
+    "public-390x844-dark-indicator-row3.png",
+    "app-390x844-dark-midmorph-120ms.png",
+    "app-390x844-dark-indicator-glide-120ms.png",
+    "app-390x844-dark-indicator-row3.png"
+  ],
+  "consoleErrors": []
+}

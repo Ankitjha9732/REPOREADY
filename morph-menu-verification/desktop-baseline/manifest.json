@@ -1,0 +1,147 @@
+{
+  "generatedAt": "2026-12-15T20:00:36.743Z",
+  "base": "http://127.0.0.1:5174",
+  "set": "laptop",
+  "viewports": [
+    "1280x720",
+    "1440x900",
+    "1920x1080"
+  ],
+  "captures": [
+    {
+      "name": "landing__1280x720__dark",
+      "file": "landing__1280x720__dark.png",
+      "url": "/",
+      "theme": "dark",
+      "vp": {
+        "width": 1280,
+        "height": 720,
+        "mobile": false
+      },
+      "cssWidth": 1280,
+      "cssHeight": 4449,
+      "bytes": 734818,
+      "sha256": "2b7c4a3df1f508b5b19337337510489056c0c998c8e2c5c4f6ff0ca0817fe554"
+    },
+    {
+      "name": "landing__1280x720__light",
+      "file": "landing__1280x720__light.png",
+      "url": "/",
+      "theme": "light",
+      "vp": {
+        "width": 1280,
+        "height": 720,
+        "mobile": false
+      },
+      "cssWidth": 1280,
+      "cssHeight": 4449,
+      "bytes": 1028469,
+      "sha256": "4f031fead8049183705f7e77e71bbd5884ec156cb3fb26f1fa1736441a634bfc"
+    },
+    {
+      "name": "dashboard__1280x720__dark",
+      "file": "dashboard__1280x720__dark.png",
+      "url": "/dashboard",
+      "theme": "dark",
+      "vp": {
+        "width": 1280,
+        "height": 720,
+        "mobile": false
+      },
+      "cssWidth": 1280,
+      "cssHeight": 1132,
+      "bytes": 168616,
+      "sha256": "efb5cbdaad481f808a93ffbf9efde25eac557f27918a9514f1f296b98c708c01"
+    },
+    {
+      "name": "landing__1440x900__dark",
+      "file": "landing__1440x900__dark.png",
+      "url": "/",
+      "theme": "dark",
+      "vp": {
+        "width": 1440,
+        "height": 900,
+        "mobile": false
+      },
+      "cssWidth": 1440,
+      "cssHeight": 4458,
+      "bytes": 801677,
+      "sha256": "f6c13d032607e453e6051b8a3dda08d496f6be34397bfb9100ba0f754e07bca3"
+    },
+    {
+      "name": "landing__1440x900__light",
+      "file": "landing__1440x900__light.png",
+      "url": "/",
+      "theme": "light",
+      "vp": {
+        "width": 1440,
+        "height": 900,
+        "mobile": false
+      },
+      "cssWidth": 1440,
+      "cssHeight": 4458,
+      "bytes": 1129010,
+      "sha256": "d1b434776aa9f3269bf86180941cc074e417605707a8336d4ea28cf9731d4c7c"
+    },
+    {
+      "name": "dashboard__1440x900__dark",
+      "file": "dashboard__1440x900__dark.png",
+      "url": "/dashboard",
+      "theme": "dark",
+      "vp": {
+        "width": 1440,
+        "height": 900,
+        "mobile": false
+      },
+      "cssWidth": 1440,
+      "cssHeight": 1132,
+      "bytes": 172477,
+      "sha256": "4614df9da47cd97fa70734f02dd46ba39ed9f9a13e554b0b51922923907fdd6d"
+    },
+    {
+      "name": "landing__1920x1080__dark",
+      "file": "landing__1920x1080__dark.png",
+      "url": "/",
+      "theme": "dark",
+      "vp": {
+        "width": 1920,
+        "height": 1080,
+        "mobile": false
+      },
+      "cssWidth": 1920,
+      "cssHeight": 4480,
+      "bytes": 876022,
+      "sha256": "f36ba9ae156f40de65b2627d9577fd0c5c919de0fa30522474d76d798a24d27a"
+    },
+    {
+      "name": "landing__1920x1080__light",
+      "file": "landing__1920x1080__light.png",
+      "url": "/",
+      "theme": "light",
+      "vp": {
+        "width": 1920,
+        "height": 1080,
+        "mobile": false
+      },
+      "cssWidth": 1920,
+      "cssHeight": 4480,
+      "bytes": 1308060,
+      "sha256": "a92b7cd1c19840d96a2166355359a8d7888daf4a11c88ec273eed7a4e7209543"
+    },
+    {
+      "name": "dashboard__1920x1080__dark",
+      "file": "dashboard__1920x1080__dark.png",
+      "url": "/dashboard",
+      "theme": "dark",
+      "vp": {
+        "width": 1920,
+        "height": 1080,
+        "mobile": false
+      },
+      "cssWidth": 1920,
+      "cssHeight": 1132,
+      "bytes": 180803,
+      "sha256": "a6be01d9384704294b010c2c68dedb118efbca6bdd429f82c7e10a442b848cee"
+    }
+  ]
+}

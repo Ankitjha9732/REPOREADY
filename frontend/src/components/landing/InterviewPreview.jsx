@@ -57,8 +57,8 @@ export function InterviewPreview() {
               { label: 'API design decisions', value: 81 },
               { label: 'Database modeling', value: 59 },
             ].map((item) => (
-              <div key={item.label} className="flex items-center gap-3">
-                <span className="w-44 shrink-0 text-sm text-text-muted">{item.label}</span>
+              <div key={item.label} className="flex items-center gap-3 max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-1.5">
+                <span className="w-44 shrink-0 text-sm text-text-muted max-[380px]:w-auto">{item.label}</span>
                 <Progress value={item.value} size="sm" showLabel />
               </div>
             ))}

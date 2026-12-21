@@ -15,8 +15,8 @@ const cardVariants = cva('text-text', {
     padding: {
       none: 'p-0!',
       sm: 'p-4!',
-      default: 'p-6!',
-      lg: 'p-8!',
+      default: 'p-6! max-md:p-4!',
+      lg: 'p-8! max-md:p-4!',
     },
     hover: {
       false: '',
@@ -84,7 +84,7 @@ export function Card({
   return (
     <SpotlightCard
       {...spotlightDefaults}
-      className={cn('rounded-3xl!', cardVariants({ variant, padding, hover }), className)}
+      className={cn('rounded-3xl! max-md:rounded-xl!', cardVariants({ variant, padding, hover }), className)}
       style={{
         '--spotlight-card-surface': surface.surface,
         '--spotlight-card-border': 'var(--color-border)',

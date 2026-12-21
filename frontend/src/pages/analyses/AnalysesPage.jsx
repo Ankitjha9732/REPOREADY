@@ -81,7 +81,7 @@ function AnalysisCard({ project }) {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="heading-5 truncate text-text">{repository.name}</h3>
+              <h3 className="heading-5 truncate text-text max-md:whitespace-normal max-md:break-words">{repository.name}</h3>
               <Badge variant={statusTone[status]} size="sm" dot className="shrink-0">
                 {statusLabel[status]}
               </Badge>
@@ -254,7 +254,7 @@ export function AnalysesPage() {
           <Skeleton className="mt-3 h-8 w-56" />
           <Skeleton className="mt-2 h-4 w-80 max-w-full" />
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}
         </div>
         <Card variant="subtle" padding="sm">
@@ -263,7 +263,7 @@ export function AnalysesPage() {
             <Skeleton className="h-8 w-72 lg:ml-auto" />
           </div>
         </Card>
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 max-md:gap-3 md:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => <AnalysisCardSkeleton key={i} />)}
         </div>
       </div>
@@ -365,7 +365,7 @@ export function AnalysesPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="text-xs font-medium link-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="text-xs font-medium link-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 touch-target"
           >
             Clear filters
           </button>
@@ -397,7 +397,7 @@ export function AnalysesPage() {
           />
         )
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 max-md:gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((project) => (
             <AnalysisCard key={project.repository.id} project={project} />
           ))}

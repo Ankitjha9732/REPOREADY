@@ -11,7 +11,7 @@ function Footer() {
     <section id="get-started" className="py-24 sm:py-32 bg-bg" aria-labelledby="cta-heading">
       <div className="container-narrow text-center">
         <div className="mb-10 flex justify-center">
-          <Link to="/" aria-label="RepoReady home">
+          <Link to="/" aria-label="RepoReady home" className="inline-flex items-center rounded-lg touch-target">
             <Logo variant="wordmark" height={30} decorative />
           </Link>
         </div>

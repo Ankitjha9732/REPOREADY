@@ -9,7 +9,7 @@ import { API_CONFIG_ERROR } from './config/api'
 
 function ConfigErrorScreen({ message }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg px-4 text-center">
+    <div className="flex min-h-svh items-center justify-center bg-bg px-4 text-center">
       <div className="max-w-md space-y-3">
         <h1 className="heading-4 text-text">Configuration required</h1>
         <p className="body text-text-muted">{message}</p>

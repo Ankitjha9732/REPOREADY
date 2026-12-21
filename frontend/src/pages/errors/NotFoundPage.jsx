@@ -74,7 +74,7 @@ export function NotFoundPage() {
               Looking for your projects?{' '}
               <Link
                 to="/dashboard"
-                className="font-medium text-brand-400 underline-offset-4 transition-colors hover:text-brand-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                className="font-medium text-brand-400 underline-offset-4 transition-colors hover:text-brand-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg touch-target"
               >
                 Go to your dashboard
               </Link>

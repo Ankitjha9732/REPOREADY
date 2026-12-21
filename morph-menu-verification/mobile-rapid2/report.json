@@ -1,0 +1,38 @@
+{
+  "generatedAt": "2026-12-15T20:16:12.503Z",
+  "base": "http://127.0.0.1:5174",
+  "totals": {
+    "checks": 3,
+    "passed": 3,
+    "failed": 0
+  },
+  "failed": [],
+  "checks": [
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "rapid toggle x3 rounds ends closed at 44 (not stuck)",
+      "pass": true,
+      "detail": "rect={\"w\":44,\"h\":44,\"x\":330,\"y\":10,\"right\":374,\"top\":10,\"bottom\":54,\"left\":330,\"expanded\":\"false\"}"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "rapid clicks while open then Esc -> clean closed",
+      "pass": true,
+      "detail": "final={\"t\":438,\"w\":44,\"h\":44,\"x\":330,\"y\":10,\"right\":374,\"top\":10,\"bottom\":54,\"left\":330,\"expanded\":\"false\"}"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "rapid toggle then clean open to final size",
+      "pass": true,
+      "detail": "final={\"t\":471,\"w\":248,\"h\":359,\"x\":126,\"y\":10,\"right\":374,\"top\":10,\"bottom\":369,\"left\":126,\"expanded\":\"true\"} contentH=359 settleMs=373"
+    }
+  ],
+  "screenshots": [],
+  "consoleErrors": []
+}

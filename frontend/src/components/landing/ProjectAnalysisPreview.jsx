@@ -20,7 +20,7 @@ export function ProjectAnalysisPreview({ showCoverage = true, compact = false })
 
       <div className={compact ? 'space-y-3' : 'space-y-6'}>
         <div>
-          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
+          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px] max-xl:text-[11px]' : 'mb-2 text-xs')}>
             Detected Technologies
           </h4>
           <div className={cn('flex flex-wrap', compact ? 'gap-1.5' : 'gap-2')}>
@@ -33,7 +33,7 @@ export function ProjectAnalysisPreview({ showCoverage = true, compact = false })
         </div>
 
         <div>
-          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
+          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px] max-xl:text-[11px]' : 'mb-2 text-xs')}>
             Architecture
           </h4>
           <div className={cn('flex items-start gap-3 rounded-lg bg-bg-elevated', compact ? 'p-2.5 text-xs' : 'p-3 text-sm')}>
@@ -46,7 +46,7 @@ export function ProjectAnalysisPreview({ showCoverage = true, compact = false })
         </div>
 
         <div>
-          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
+          <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px] max-xl:text-[11px]' : 'mb-2 text-xs')}>
             Data Flow
           </h4>
           <ol className={compact ? 'space-y-1.5' : 'space-y-2'}>
@@ -65,7 +65,7 @@ export function ProjectAnalysisPreview({ showCoverage = true, compact = false })
 
         {showCoverage && (
           <div>
-            <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px]' : 'mb-2 text-xs')}>
+            <h4 className={cn('font-mono font-semibold uppercase tracking-wide text-text-muted', compact ? 'mb-1 text-[10px] max-xl:text-[11px]' : 'mb-2 text-xs')}>
               Knowledge Map Coverage
             </h4>
             <div className={compact ? 'space-y-2' : 'space-y-2.5'}>
@@ -75,8 +75,8 @@ export function ProjectAnalysisPreview({ showCoverage = true, compact = false })
                 { label: 'Data & Persistence', value: 74 },
                 { label: 'Deployment & Scaling', value: 38 },
               ].map((item) => (
-                <div key={item.label} className="flex items-center gap-3">
-                  <span className={cn('shrink-0 text-text-muted', compact ? 'w-32 text-xs' : 'w-40 text-sm')}>{item.label}</span>
+                <div key={item.label} className="flex items-center gap-3 max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-1.5">
+                  <span className={cn('shrink-0 text-text-muted max-[380px]:w-auto', compact ? 'w-32 text-xs' : 'w-40 text-sm')}>{item.label}</span>
                   <Progress value={item.value} size="sm" showLabel />
                 </div>
               ))}

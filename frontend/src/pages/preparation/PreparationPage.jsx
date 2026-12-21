@@ -202,7 +202,7 @@ function PreparationPage() {
                     onClick={() => setHours(option)}
                     aria-pressed={active}
                     className={cn(
-                      'h-9 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      'h-9 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 touch-target max-md:h-11 max-md:px-5',
                       active
                         ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/20'
                         : 'border border-border bg-bg-elevated text-text-muted hover:bg-bg-hover hover:text-text'
@@ -249,7 +249,7 @@ function PreparationPage() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {groups.map((group) => (
               <CountCard
                 key={group.key}

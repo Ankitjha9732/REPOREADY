@@ -107,7 +107,7 @@ function RepositoryRow({ repository, project }) {
           </div>
         </div>
         <ArrowUpRight
-          className="h-4 w-4 shrink-0 text-text-subtle opacity-0 transition-opacity group-hover:opacity-100"
+          className="h-4 w-4 shrink-0 text-text-subtle opacity-0 transition-opacity group-hover:opacity-100 max-lg:opacity-100"
           aria-hidden="true"
         />
       </Link>
@@ -185,7 +185,7 @@ function QuickActions({ projects }) {
       <div className="mt-4 border-t border-border pt-4">
         <Link
           to="/preparation"
-          className="group inline-flex items-center gap-2 text-sm font-medium link-muted"
+          className="group inline-flex items-center gap-2 text-sm font-medium link-muted touch-target"
         >
           Open preparation plan
           <ArrowRight
@@ -206,13 +206,13 @@ function DashboardSkeleton() {
         <Skeleton className="mt-3 h-8 w-64" />
         <Skeleton className="mt-2 h-4 w-80 max-w-full" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-32" />
         ))}
       </div>
       <Skeleton className="h-28" />
-      <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 max-md:gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <SkeletonCard className="h-72" />
         </div>
@@ -341,7 +341,7 @@ export function Dashboard() {
         </Link>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Projects analyzed"
           value={completedCount}
@@ -371,14 +371,14 @@ export function Dashboard() {
 
       <NextStepCard step={nextStep} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 max-md:gap-4 lg:grid-cols-3">
         <Card variant="default" className="lg:col-span-2">
           <CardHeader>
             <div>
               <CardTitle>Recent repositories</CardTitle>
               <CardDescription>Analysis status across your latest projects.</CardDescription>
             </div>
-            <Link to="/repositories" className="shrink-0 text-xs font-medium link-muted">
+            <Link to="/repositories" className="shrink-0 text-xs font-medium link-muted touch-target">
               View all
             </Link>
           </CardHeader>

@@ -174,7 +174,7 @@ function Hero() {
     <section
       ref={sectionRef}
       id="top"
-      className="relative isolate flex min-h-screen items-start overflow-hidden border-b border-border/50 bg-bg pb-12 sm:pb-16 lg:pb-20"
+      className="relative isolate flex min-h-svh items-start overflow-hidden border-b border-border/50 bg-bg pb-12 sm:pb-16 lg:pb-20"
       style={{ paddingTop: 'calc(var(--nav-h) + clamp(2.5rem, 4vw, 4.5rem))' }}
       aria-labelledby="hero-heading"
     >
@@ -237,7 +237,7 @@ function Hero() {
           <a
             data-hero="label"
             href="#how-it-works"
-            className="hero-label"
+            className="hero-label touch-target"
             aria-label="Defend your repo"
           >
             <span className="hero-label-chip">Defend</span>

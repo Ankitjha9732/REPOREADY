@@ -353,7 +353,7 @@ export function ProjectXRayPage() {
         <div className="space-y-4">
           {architectureText && <TextCard>{architectureText}</TextCard>}
           {(frontendArchitecture || backendArchitecture) && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {hasContent(frontendArchitecture) && (
                 <Card variant="subtle">
                   <p className="caption text-text-subtle">Frontend</p>
@@ -506,7 +506,7 @@ export function ProjectXRayPage() {
       show: knowledgeMapEntries.length > 0,
       content: (
         <Card variant="default">
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
             {knowledgeMapEntries.map(([key, value]) => (
               <div key={key} className="border-b border-border/60 pb-3 last:border-0">
                 <dt className="caption text-text-subtle">{key.replace(/([A-Z])/g, ' $1')}</dt>
@@ -659,7 +659,7 @@ export function ProjectXRayPage() {
         </div>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <aside className="hidden lg:block" aria-label="Report sections">
           <nav className="sticky top-24 rounded-xl border border-border bg-bg-card p-3">
             <p className="caption px-2 pb-2 text-text-subtle">On this page</p>
@@ -668,7 +668,7 @@ export function ProjectXRayPage() {
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text-muted transition-colors hover:bg-bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text-muted transition-colors hover:bg-bg-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 touch-target"
                   >
                     <section.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{section.label}</span>
@@ -681,13 +681,13 @@ export function ProjectXRayPage() {
 
         <div className="min-w-0 space-y-8">
           <details className="rounded-xl border border-border bg-bg-card p-3 lg:hidden">
-            <summary className="cursor-pointer text-sm font-medium text-text">On this page</summary>
+            <summary className="cursor-pointer text-sm font-medium text-text touch-target">On this page</summary>
             <nav className="mt-3 flex flex-wrap gap-2" aria-label="Report sections mobile">
               {sectionDefs.map((section) => (
                 <a
                   key={section.id}
                   href={`#${section.id}`}
-                  className="rounded-lg border border-border bg-bg-elevated px-2.5 py-1.5 text-xs text-text-muted"
+                  className="rounded-lg border border-border bg-bg-elevated px-2.5 py-1.5 text-xs text-text-muted touch-target max-md:flex max-md:min-h-11 max-md:items-center max-md:justify-center max-md:px-3 max-md:text-sm"
                 >
                   {section.label}
                 </a>

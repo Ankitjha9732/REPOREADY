@@ -1,0 +1,202 @@
+{
+  "comparedAt": "2026-12-15T20:28:14.372Z",
+  "baselineDir": "C:\\Users\\ankit\\OneDrive\\Documents\\RepoReady\\morph-menu-verification\\desktop-baseline",
+  "currentDir": "C:\\Users\\ankit\\OneDrive\\Documents\\RepoReady\\morph-menu-verification\\desktop-after",
+  "strict": true,
+  "tolerance": 0,
+  "maxDeltaTol": 0,
+  "totals": {
+    "baseline": 9,
+    "current": 9,
+    "identical": 3,
+    "tolerated": 0,
+    "changed": 6,
+    "missing": 0,
+    "extra": 0
+  },
+  "tolerated": [],
+  "changed": [
+    {
+      "file": "landing__1280x720__dark.png",
+      "baseBytes": 734818,
+      "curBytes": 733471,
+      "baseDims": "1280x4449",
+      "curDims": "1280x4449",
+      "vp": {
+        "width": 1280,
+        "height": 720,
+        "mobile": false
+      },
+      "theme": "dark",
+      "url": "/",
+      "pixelDiff": {
+        "dimsMatch": true,
+        "width": 1280,
+        "height": 4449,
+        "diffPixels": 8276,
+        "totalPixels": 5694720,
+        "ratio": 0.0014532760170824905,
+        "maxDelta": 234,
+        "bbox": {
+          "x": 30,
+          "y": 26,
+          "w": 1167,
+          "h": 619
+        }
+      },
+      "reason": "pixel drift"
+    },
+    {
+      "file": "landing__1280x720__light.png",
+      "baseBytes": 1028469,
+      "curBytes": 1028021,
+      "baseDims": "1280x4449",
+      "curDims": "1280x4449",
+      "vp": {
+        "width": 1280,
+        "height": 720,
+        "mobile": false
+      },
+      "theme": "light",
+      "url": "/",
+      "pixelDiff": {
+        "dimsMatch": true,
+        "width": 1280,
+        "height": 4449,
+        "diffPixels": 8335,
+        "totalPixels": 5694720,
+        "ratio": 0.00146363649134637,
+        "maxDelta": 240,
+        "bbox": {
+          "x": 30,
+          "y": 26,
+          "w": 1167,
+          "h": 619
+        }
+      },
+      "reason": "pixel drift"
+    },
+    {
+      "file": "landing__1440x900__dark.png",
+      "baseBytes": 801677,
+      "curBytes": 800510,
+      "baseDims": "1440x4458",
+      "curDims": "1440x4458",
+      "vp": {
+        "width": 1440,
+        "height": 900,
+        "mobile": false
+      },
+      "theme": "dark",
+      "url": "/",
+      "pixelDiff": {
+        "dimsMatch": true,
+        "width": 1440,
+        "height": 4458,
+        "diffPixels": 8276,
+        "totalPixels": 6419520,
+        "ratio": 0.001289192961467524,
+        "maxDelta": 234,
+        "bbox": {
+          "x": 110,
+          "y": 26,
+          "w": 1167,
+          "h": 628
+        }
+      },
+      "reason": "pixel drift"
+    },
+    {
+      "file": "landing__1440x900__light.png",
+      "baseBytes": 1129010,
+      "curBytes": 1128119,
+      "baseDims": "1440x4458",
+      "curDims": "1440x4458",
+      "vp": {
+        "width": 1440,
+        "height": 900,
+        "mobile": false
+      },
+      "theme": "light",
+      "url": "/",
+      "pixelDiff": {
+        "dimsMatch": true,
+        "width": 1440,
+        "height": 4458,
+        "diffPixels": 8335,
+        "totalPixels": 6419520,
+        "ratio": 0.001298383679776681,
+        "maxDelta": 240,
+        "bbox": {
+          "x": 110,
+          "y": 26,
+          "w": 1167,
+          "h": 628
+        }
+      },
+      "reason": "pixel drift"
+    },
+    {
+      "file": "landing__1920x1080__dark.png",
+      "baseBytes": 876022,
+      "curBytes": 875124,
+      "baseDims": "1920x4480",
+      "curDims": "1920x4480",
+      "vp": {
+        "width": 1920,
+        "height": 1080,
+        "mobile": false
+      },
+      "theme": "dark",
+      "url": "/",
+      "pixelDiff": {
+        "dimsMatch": true,
+        "width": 1920,
+        "height": 4480,
+        "diffPixels": 8244,
+        "totalPixels": 8601600,
+        "ratio": 0.0009584263392857143,
+        "maxDelta": 234,
+        "bbox": {
+          "x": 350,
+          "y": 26,
+          "w": 1167,
+          "h": 649
+        }
+      },
+      "reason": "pixel drift"
+    },
+    {
+      "file": "landing__1920x1080__light.png",
+      "baseBytes": 1308060,
+      "curBytes": 1307484,
+      "baseDims": "1920x4480",
+      "curDims": "1920x4480",
+      "vp": {
+        "width": 1920,
+        "height": 1080,
+        "mobile": false
+      },
+      "theme": "light",
+      "url": "/",
+      "pixelDiff": {
+        "dimsMatch": true,
+        "width": 1920,
+        "height": 4480,
+        "diffPixels": 8303,
+        "totalPixels": 8601600,
+        "ratio": 0.0009652855282738095,
+        "maxDelta": 236,
+        "bbox": {
+          "x": 350,
+          "y": 26,
+          "w": 1167,
+          "h": 649
+        }
+      },
+      "reason": "pixel drift"
+    }
+  ],
+  "missing": [],
+  "extra": []
+}

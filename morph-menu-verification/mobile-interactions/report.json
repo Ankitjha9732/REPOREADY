@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-12-15T20:12:07.680Z",
+  "base": "http://127.0.0.1:5174",
+  "totals": {
+    "checks": 5,
+    "passed": 5,
+    "failed": 0
+  },
+  "failed": [],
+  "checks": [
+    {
+      "menu": "public",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "scrim tap closes",
+      "pass": true,
+      "detail": "scrim=true expanded=false"
+    },
+    {
+      "menu": "public",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "anchor row closes + smooth-scrolls to section",
+      "pass": true,
+      "detail": "{\"scrollY\":1808,\"sectionTop\":96,\"hash\":\"#how-it-works\",\"expanded\":\"false\"}"
+    },
+    {
+      "menu": "public",
+      "viewport": "390x844",
+      "theme": "light-after-toggle",
+      "name": "theme row toggles theme, menu stays open, label flips",
+      "pass": true,
+      "detail": "before=Light theme after={\"dataTheme\":\"light\",\"expanded\":\"true\",\"rowLabel\":\"Dark theme\"}"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "touch press moves indicator to pressed row",
+      "pass": true,
+      "detail": "indicator=[\"Repositories\"]"
+    },
+    {
+      "menu": "app",
+      "viewport": "390x844",
+      "theme": "dark",
+      "name": "touch release selects row (navigates)",
+      "pass": true,
+      "detail": "{\"path\":\"/repositories\"}"
+    }
+  ],
+  "screenshots": [
+    "public-390x844-light-open.png",
+    "app-390x844-dark-touch-press.png"
+  ],
+  "consoleErrors": []
+}

@@ -480,7 +480,7 @@ export function RepositoryAnalysisPage() {
         <div className="min-w-0">
           <p className="caption text-text-subtle">Analysis</p>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h1 className="heading-3 truncate text-text">{repoName}</h1>
+            <h1 className="heading-3 truncate text-text max-md:whitespace-normal max-md:break-words">{repoName}</h1>
             <Badge variant="success" dot>
               Analysis complete
             </Badge>
@@ -493,7 +493,7 @@ export function RepositoryAnalysisPage() {
         </Button>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card variant="subtle" padding="sm" className="flex flex-col">
           <div className="flex items-center justify-between gap-3">
             <p className="caption text-text-subtle">Readiness</p>
@@ -537,7 +537,7 @@ export function RepositoryAnalysisPage() {
         />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 max-md:gap-4 lg:grid-cols-3">
         <Card variant="default" className="lg:col-span-2">
           <CardHeader>
             <div>

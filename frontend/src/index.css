@@ -170,7 +170,7 @@
 
 @media (max-width: 767px) {
   :root {
-    --nav-h: 62px;
+    --nav-h: 56px;
   }
 }
 
@@ -274,7 +274,7 @@
   }
 
   body {
-    min-height: 100vh;
+    min-height: 100svh;
     font-family: var(--font-sans);
     background-color: var(--color-bg);
     color: var(--color-text);
@@ -394,6 +394,22 @@
 
   .text-balance { text-wrap: balance; }
   .text-pretty { text-wrap: pretty; }
+
+  @media (max-width: 1023px) {
+    .touch-target {
+      position: relative;
+    }
+
+    .touch-target::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
 
   .glass {
     background: color-mix(in srgb, var(--color-bg-card) 80%, transparent);
@@ -992,13 +1008,29 @@
     }
   }
 
+  @media (min-width: 481px) and (max-width: 767px) {
+    .container-narrow,
+    .container-wide,
+    .container-full {
+      padding-left: 1.25rem;
+      padding-right: 1.25rem;
+    }
+  }
+
   @media (max-width: 767px) {
+    .nav-glass {
+      border-width: 0 0 1px;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
     .showcase-panel {
       display: flex;
       flex-direction: column;
       gap: 12px;
       aspect-ratio: auto;
       padding: 8px;
+      max-width: 100%;
     }
 
     .showcase-badge {
@@ -1077,6 +1109,29 @@
       right: 8px;
       width: 22px;
       height: 22px;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .showcase-code-line {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .showcase-line-no {
+      width: 2ch;
+      flex-shrink: 0;
+      margin-right: 8px;
+      text-align: right;
+      color: var(--color-text-subtle);
+      font-family: var(--font-mono);
+      font-size: clamp(9px, 0.9cqw, 11px);
+    }
+
+    .showcase-code-text {
+      font-family: var(--font-mono);
+      font-size: clamp(11px, 1.1cqw, 13px);
+      line-height: 1.75;
     }
   }
 

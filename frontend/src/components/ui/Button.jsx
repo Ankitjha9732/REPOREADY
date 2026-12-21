@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50 touch-target',
   {
     variants: {
       variant: {
@@ -21,12 +21,12 @@ export const buttonVariants = cva(
         success: 'bg-accent-600 text-white hover:bg-accent-500 active:bg-accent-700 shadow-sm shadow-accent-500/20',
       },
       size: {
-        sm: 'h-8 px-3 text-xs gap-1.5',
-        default: 'h-10 px-4 gap-2',
-        lg: 'h-11 px-6 text-base gap-2',
-        xl: 'h-12 px-8 text-lg gap-2',
-        icon: 'h-10 w-10',
-        'icon-sm': 'h-8 w-8',
+        sm: 'h-8 px-3 text-xs gap-1.5 max-md:h-11 max-md:px-4 max-md:text-sm',
+        default: 'h-10 px-4 gap-2 max-md:h-12 max-md:text-base',
+        lg: 'h-11 px-6 text-base gap-2 max-md:h-12 max-md:text-base',
+        xl: 'h-12 px-8 text-lg gap-2 max-md:h-12 max-md:px-6 max-md:text-base',
+        icon: 'h-10 w-10 max-md:h-11 max-md:w-11',
+        'icon-sm': 'h-8 w-8 max-md:h-11 max-md:w-11',
         'icon-lg': 'h-12 w-12',
       },
       fullWidth: {

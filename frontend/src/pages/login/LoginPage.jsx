@@ -32,7 +32,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg px-4 py-16">
+    <div className="relative flex min-h-svh items-center justify-center overflow-hidden bg-bg px-4 py-16">
       <div className="pointer-events-none absolute inset-0" style={backgroundStyle} aria-hidden="true" />
 
       <FadeContent className="relative w-full max-w-md" duration={400} blur={false}>

@@ -19,7 +19,7 @@ export function Tabs({ tabs, value, onChange, className, variant = 'line', fullW
   };
 
   const baseTabClass = cn(
-    'relative inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200',
+    'relative inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 max-xl:shrink-0 max-md:min-h-11 max-md:py-3 touch-target',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
     'disabled:opacity-50 disabled:pointer-events-none',
     tabStyles[variant]
@@ -28,7 +28,7 @@ export function Tabs({ tabs, value, onChange, className, variant = 'line', fullW
   return (
     <TabsContext.Provider value={value}>
       <div
-        className={cn('flex gap-1', variantStyles[variant], fullWidth && 'w-full', className)}
+        className={cn('flex gap-1 max-xl:overflow-x-auto max-xl:overscroll-x-contain', variantStyles[variant], fullWidth && 'w-full', className)}
         role="tablist"
       >
         {tabs.map((tab) => (
@@ -53,7 +53,7 @@ export function Tabs({ tabs, value, onChange, className, variant = 'line', fullW
             {tab.badge && (
               <span
                 className={cn(
-                  'ml-1.5 px-1.5 py-0.5 text-[10px] font-medium rounded-full',
+                  'ml-1.5 px-1.5 py-0.5 text-[10px] max-xl:text-[11px] font-medium rounded-full',
                   variant === 'pills' && value === tab.value
                     ? 'bg-white/20 text-white'
                     : 'bg-bg-elevated text-text-muted'

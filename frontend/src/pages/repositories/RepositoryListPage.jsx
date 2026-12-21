@@ -163,7 +163,7 @@ export function RepositoryListPage() {
           </div>
         </Card>
         <Skeleton className="h-4 w-40" />
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <RepositoryCardSkeleton key={i} />
           ))}
@@ -234,7 +234,7 @@ export function RepositoryListPage() {
 
           <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
             <div
-              className="inline-flex items-center rounded-lg border border-border bg-bg-elevated p-0.5"
+              className="inline-flex items-center rounded-lg border border-border bg-bg-elevated p-0.5 max-md:flex max-md:w-full max-md:p-1"
               role="group"
               aria-label="Filter by visibility"
             >
@@ -247,7 +247,7 @@ export function RepositoryListPage() {
                     onClick={() => setVisibilityFilter(option.value)}
                     aria-pressed={active}
                     className={cn(
-                      'h-7 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      'h-7 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 touch-target max-md:h-11 max-md:flex-1 max-md:px-2 max-md:text-sm',
                       active
                         ? 'bg-brand-500/15 text-brand-300'
                         : 'text-text-muted hover:bg-bg-hover hover:text-text'
@@ -263,7 +263,7 @@ export function RepositoryListPage() {
               <select
                 value={languageFilter}
                 onChange={(e) => setLanguageFilter(e.target.value)}
-                className="h-8 rounded-lg border border-border bg-bg-elevated px-2.5 text-xs font-medium text-text transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="h-8 max-lg:h-11 max-md:min-w-0 max-md:flex-1 rounded-lg border border-border bg-bg-elevated px-2.5 text-xs max-xl:text-base font-medium text-text transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 aria-label="Filter by language"
               >
                 <option value="all">All languages</option>
@@ -306,7 +306,7 @@ export function RepositoryListPage() {
           <button
             type="button"
             onClick={resetFilters}
-            className="text-xs font-medium link-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="text-xs font-medium link-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 touch-target"
           >
             Clear filters
           </button>
@@ -343,7 +343,7 @@ export function RepositoryListPage() {
           />
         )
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 max-md:gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((repo) => (
             <RepositoryCard key={repo.id} repo={repo} />
           ))}
