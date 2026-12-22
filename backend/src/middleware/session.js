@@ -165,6 +165,17 @@ export function createSessionStore({
   return new FailClosedSessionStore(mongoStore, { timeoutMs });
 }
 
+export function sessionCookieOptions() {
+  const options = {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: env.COOKIE_SAMESITE,
+    path: '/',
+  };
+  if (env.COOKIE_DOMAIN) options.domain = env.COOKIE_DOMAIN;
+  return options;
+}
+
 export function createSessionMiddleware({ store }) {
   return session({
     name: SESSION_COOKIE_NAME,
@@ -174,11 +185,7 @@ export function createSessionMiddleware({ store }) {
     saveUninitialized: false,
     rolling: false,
     cookie: {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: env.COOKIE_SAMESITE,
-      domain: env.COOKIE_DOMAIN,
-      path: '/',
+      ...sessionCookieOptions(),
       maxAge: env.SESSION_TTL * 1000,
     },
   });

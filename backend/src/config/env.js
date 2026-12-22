@@ -42,11 +42,16 @@ function isHttpUrl(value) {
 function parseTrustProxy(value, production) {
   if (value === undefined || value === '') return production ? 1 : false;
   const lower = value.toLowerCase();
-  if (lower === 'true') return true;
   if (lower === 'false') return false;
+  if (lower === 'true') {
+    fail('TRUST_PROXY must be false or a non-negative integer hop count (never true)');
+  }
+  if (!/^\d+$/.test(value)) {
+    fail('TRUST_PROXY must be false or a non-negative integer hop count');
+  }
   const numeric = Number(value);
-  if (Number.isFinite(numeric)) return numeric;
-  fail('TRUST_PROXY must be false, true, or a number');
+  if (!Number.isSafeInteger(numeric)) fail('TRUST_PROXY hop count is too large');
+  return numeric;
 }
 
 function assertTokenKey(value) {
@@ -77,8 +82,13 @@ if (!parsed.success) {
 const raw = parsed.data;
 const production = raw.NODE_ENV === 'production';
 
-const FRONTEND_URL = raw.FRONTEND_URL || 'http://localhost:5173';
-if (!isHttpUrl(FRONTEND_URL)) fail('FRONTEND_URL must be an http(s) URL');
+const FRONTEND_URL_RAW = raw.FRONTEND_URL || (production ? '' : 'http://localhost:5173');
+if (!FRONTEND_URL_RAW) fail('FRONTEND_URL is required in production');
+if (!isHttpUrl(FRONTEND_URL_RAW)) fail('FRONTEND_URL must be an http(s) URL');
+const FRONTEND_URL = new URL(FRONTEND_URL_RAW).origin;
+if (production && !FRONTEND_URL.startsWith('https://')) {
+  fail('FRONTEND_URL must use https in production');
+}
 
 const CORS_ORIGIN_RAW = raw.CORS_ORIGIN || (production ? '' : FRONTEND_URL);
 if (!CORS_ORIGIN_RAW || !isHttpUrl(CORS_ORIGIN_RAW)) {
@@ -86,6 +96,18 @@ if (!CORS_ORIGIN_RAW || !isHttpUrl(CORS_ORIGIN_RAW)) {
 }
 if (CORS_ORIGIN_RAW.includes('*')) fail('CORS_ORIGIN must not contain a wildcard');
 const CORS_ORIGIN = new URL(CORS_ORIGIN_RAW).origin;
+if (production && !CORS_ORIGIN.startsWith('https://')) {
+  fail('CORS_ORIGIN must use https in production');
+}
+
+if (raw.GITHUB_CALLBACK_URL) {
+  if (!isHttpUrl(raw.GITHUB_CALLBACK_URL)) {
+    fail('GITHUB_CALLBACK_URL must be an http(s) URL');
+  }
+  if (production && !raw.GITHUB_CALLBACK_URL.startsWith('https://')) {
+    fail('GITHUB_CALLBACK_URL must use https in production');
+  }
+}
 
 let SESSION_SECRET = raw.SESSION_SECRET;
 if (production) {

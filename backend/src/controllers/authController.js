@@ -2,7 +2,7 @@ import passport from 'passport';
 import { env } from '../config/env.js';
 import { toPublicUser } from '../utils/publicUser.js';
 import { sanitizeReturnPath } from '../utils/returnPath.js';
-import { SESSION_COOKIE_NAME } from '../middleware/session.js';
+import { SESSION_COOKIE_NAME, sessionCookieOptions } from '../middleware/session.js';
 
 const FRONTEND_URL = env.FRONTEND_URL.replace(/\/+$/, '');
 const DEFAULT_LOGIN_REDIRECT = `${FRONTEND_URL}/dashboard`;
@@ -103,14 +103,8 @@ export const logout = (req, res, next) => {
         return;
       }
 
-      // Clear the session cookie
-      res.clearCookie(SESSION_COOKIE_NAME, {
-        httpOnly: true,
-        sameSite: env.COOKIE_SAMESITE,
-        secure: env.NODE_ENV === 'production',
-        path: '/',
-        domain: env.COOKIE_DOMAIN,
-      });
+      // Clear the session cookie with the same flags used when it was set
+      res.clearCookie(SESSION_COOKIE_NAME, sessionCookieOptions());
 
       res.json({ success: true, message: 'Logged out successfully' });
     });
