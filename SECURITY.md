@@ -115,13 +115,21 @@ npm run migrate:encrypt-tokens
 | `SESSION_SECRET` | At least 32 random characters |
 | `MONGODB_URI` | Set (also stores sessions) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Set |
-| `GITHUB_CALLBACK_URL` | Exact callback URL registered with GitHub |
-| `CORS_ORIGIN` | Exact frontend origin, no wildcard |
+| `GITHUB_CALLBACK_URL` | Exact callback URL registered with GitHub; `https` in production |
+| `FRONTEND_URL` | Exact frontend origin used for redirects; `https` in production |
+| `CORS_ORIGIN` | Exact frontend origin, no wildcard; `https` in production |
 | `TOKEN_ENC_KEY` | 32 bytes as 64 hex chars or base64 |
 
-Optional: `COOKIE_SAMESITE` (`lax` by default), `COOKIE_DOMAIN`, `TRUST_PROXY`
-(defaults to `1` in production), `FRONTEND_URL`, `PORT` (default `5002`),
-`SESSION_TTL` (session lifetime in seconds, default `604800`).
+Optional: `COOKIE_SAMESITE` (`lax` by default), `COOKIE_DOMAIN`,
+`TRUST_PROXY` (`false` or a non-negative integer hop count, never `true`;
+defaults to `1` in production, use `2` behind the Vercel `/api` rewrite plus
+the backend platform proxy), `PORT` (default `5002`), `SESSION_TTL` (session
+lifetime in seconds, default `604800`).
+
+OAuth failures redirect to `/login?error=<code>` using a fixed set of codes
+(`state`, `denied`, `github`, `session`, `server`); raw provider and database
+error details are only logged server-side. See `DEPLOYMENT.md` for the full
+production checklist.
 
 ## Security regression checks
 
