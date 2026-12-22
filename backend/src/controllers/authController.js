@@ -6,10 +6,72 @@ import { SESSION_COOKIE_NAME, sessionCookieOptions } from '../middleware/session
 
 const FRONTEND_URL = env.FRONTEND_URL.replace(/\/+$/, '');
 const DEFAULT_LOGIN_REDIRECT = `${FRONTEND_URL}/dashboard`;
-const OAUTH_FAILURE_REDIRECT = `${FRONTEND_URL}/login?error=oauth`;
 
 const PUBLIC_SCOPE = ['user:email', 'public_repo'];
 const PRIVATE_SCOPE = ['user:email', 'repo'];
+
+const LOGIN_ERROR_CODES = new Set(['state', 'denied', 'github', 'session', 'server']);
+
+function loginErrorRedirect(code) {
+  const safeCode = LOGIN_ERROR_CODES.has(code) ? code : 'server';
+  return `${FRONTEND_URL}/login?error=${safeCode}`;
+}
+
+function safeErrorName(error) {
+  const name = typeof error?.name === 'string' ? error.name : '';
+  return /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ? name : 'Error';
+}
+
+function logOAuthFailure(reason, error) {
+  console.warn(
+    `[auth] GitHub OAuth failed (reason=${reason}, error=${safeErrorName(error)})`
+  );
+}
+
+function classifyPassportError(error) {
+  if (error?.authReason === 'token_encryption') {
+    return { code: 'server', reason: 'token_encryption' };
+  }
+  if (error?.authReason === 'user_save') {
+    return { code: 'server', reason: 'user_save' };
+  }
+
+  const name = safeErrorName(error);
+  if (name === 'AuthorizationError') {
+    return { code: 'github', reason: 'authorization_error' };
+  }
+  if (name === 'TokenError') {
+    return { code: 'github', reason: 'token_exchange' };
+  }
+  if (name === 'InternalOAuthError') {
+    const message = typeof error?.message === 'string' ? error.message : '';
+    if (message === 'Failed to obtain access token') {
+      return { code: 'github', reason: 'token_exchange' };
+    }
+    if (message.startsWith('Failed to fetch user')) {
+      return { code: 'github', reason: 'github_profile' };
+    }
+    return { code: 'github', reason: 'github_error' };
+  }
+
+  return { code: 'server', reason: 'internal_error' };
+}
+
+function classifyPassportFailure(req, info) {
+  if (req?.query?.error === 'access_denied') {
+    return { code: 'denied', reason: 'access_denied' };
+  }
+
+  const message = typeof info?.message === 'string' ? info.message : '';
+  if (/unable to verify authorization request state/i.test(message)) {
+    return { code: 'session', reason: 'session_missing_or_unavailable' };
+  }
+  if (/invalid authorization request state/i.test(message) || /state/i.test(message)) {
+    return { code: 'state', reason: 'state_mismatch' };
+  }
+
+  return { code: 'github', reason: 'authentication_failed' };
+}
 
 /**
  * Start GitHub OAuth. Redirects to GitHub with the requested scopes.
@@ -50,13 +112,17 @@ export const githubLogin = (req, res, next) => {
  * No user data is ever passed through the URL.
  */
 export const githubCallback = (req, res, next) => {
-  passport.authenticate('github', (err, user) => {
+  passport.authenticate('github', (err, user, info) => {
     if (err) {
-      next(err);
+      const { code, reason } = classifyPassportError(err);
+      logOAuthFailure(reason, err);
+      res.redirect(loginErrorRedirect(code));
       return;
     }
     if (!user) {
-      res.redirect(OAUTH_FAILURE_REDIRECT);
+      const { code, reason } = classifyPassportFailure(req, info);
+      logOAuthFailure(reason);
+      res.redirect(loginErrorRedirect(code));
       return;
     }
 
@@ -66,7 +132,8 @@ export const githubCallback = (req, res, next) => {
 
     req.login(user, (loginErr) => {
       if (loginErr) {
-        next(loginErr);
+        logOAuthFailure('login_session', loginErr);
+        res.redirect(loginErrorRedirect('session'));
         return;
       }
       res.redirect(returnTo ? `${FRONTEND_URL}${returnTo}` : DEFAULT_LOGIN_REDIRECT);

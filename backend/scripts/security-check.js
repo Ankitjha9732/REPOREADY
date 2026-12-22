@@ -1078,13 +1078,13 @@ test('OAuth callback with missing or wrong state is rejected', async () => {
       { cookie }
     );
     assert.equal(wrong.status, 302);
-    assert.match(wrong.location || '', /\/login\?error=oauth$/);
+    assert.match(wrong.location || '', /\/login\?error=state$/);
 
     const missing = await sessionRequest(base, '/api/auth/github/callback?code=x', {
       cookie,
     });
     assert.equal(missing.status, 302);
-    assert.match(missing.location || '', /\/login\?error=oauth$/);
+    assert.match(missing.location || '', /\/login\?error=session$/);
 
     const me = await sessionRequest(base, '/api/auth/me', { cookie });
     assert.equal(me.status, 401, 'a rejected callback must not establish a session');
@@ -1191,11 +1191,58 @@ test('login stores only a sanitized return path; callback redirects only to it',
     githubCallback(noReturnReq, noReturnRes, () => {});
     assert.equal(noReturnRes.redirectedTo, `${FRONTEND}/dashboard`);
 
-    // Failure path: no user (e.g. state rejected) -> login error redirect.
+    // Failure path: fixed login error codes, never raw provider details.
+    passport.authenticate = (_name, cb) => (req, res, next) =>
+      cb(null, null, { message: 'Invalid authorization request state.' });
+    const stateRes = makeRedirectRes();
+    githubCallback({ session: {} }, stateRes, () => {});
+    assert.equal(stateRes.redirectedTo, `${FRONTEND}/login?error=state`);
+
+    passport.authenticate = (_name, cb) => (req, res, next) =>
+      cb(null, null, { message: 'Unable to verify authorization request state.' });
+    const missingStateRes = makeRedirectRes();
+    githubCallback({ session: {} }, missingStateRes, () => {});
+    assert.equal(missingStateRes.redirectedTo, `${FRONTEND}/login?error=session`);
+
+    passport.authenticate = (_name, cb) => (req, res, next) =>
+      cb(null, null, { message: 'User denied access' });
+    const deniedRes = makeRedirectRes();
+    githubCallback({ query: { error: 'access_denied' }, session: {} }, deniedRes, () => {});
+    assert.equal(deniedRes.redirectedTo, `${FRONTEND}/login?error=denied`);
+
     passport.authenticate = (_name, cb) => (req, res, next) => cb(null, null, next);
     const failRes = makeRedirectRes();
     githubCallback({ session: {} }, failRes, () => {});
-    assert.equal(failRes.redirectedTo, `${FRONTEND}/login?error=oauth`);
+    assert.equal(failRes.redirectedTo, `${FRONTEND}/login?error=github`);
+
+    const authError = Object.assign(new Error('secret provider detail'), {
+      name: 'AuthorizationError',
+    });
+    passport.authenticate = (_name, cb) => (req, res, next) => cb(authError, undefined, next);
+    const authErrRes = makeRedirectRes();
+    githubCallback(
+      { session: {}, log: { error: () => {} } },
+      authErrRes,
+      () => {
+        throw new Error('unexpected next()');
+      }
+    );
+    assert.equal(authErrRes.redirectedTo, `${FRONTEND}/login?error=github`);
+
+    const serverError = Object.assign(new Error('db connection secret'), {
+      name: 'MongooseError',
+      authReason: 'user_save',
+    });
+    passport.authenticate = (_name, cb) => (req, res, next) => cb(serverError, undefined, next);
+    const serverErrRes = makeRedirectRes();
+    githubCallback(
+      { session: {}, log: { error: () => {} } },
+      serverErrRes,
+      () => {
+        throw new Error('unexpected next()');
+      }
+    );
+    assert.equal(serverErrRes.redirectedTo, `${FRONTEND}/login?error=server`);
   } finally {
     passport.authenticate = realAuthenticate;
   }

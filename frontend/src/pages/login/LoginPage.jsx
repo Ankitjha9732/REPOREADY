@@ -11,10 +11,41 @@ const backgroundStyle = {
     'radial-gradient(ellipse 60% 55% at 50% 0%, color-mix(in srgb, var(--color-brand-600) 18%, transparent) 0%, transparent 70%), linear-gradient(to bottom, transparent 0%, var(--color-bg) 100%)',
 };
 
+const LOGIN_ERROR_MESSAGES = {
+  state: {
+    title: 'Sign-in link was stale',
+    message: 'Your sign-in attempt timed out or was opened twice. Try again to continue with GitHub.',
+  },
+  denied: {
+    title: 'GitHub access not granted',
+    message: 'RepoReady needs your permission to read your GitHub profile. Try again and approve access to continue.',
+  },
+  github: {
+    title: 'GitHub sign-in failed',
+    message: 'GitHub did not complete the sign-in. Try again, or use another GitHub account.',
+  },
+  session: {
+    title: 'Sign-in session expired',
+    message: 'Your browser session ended before GitHub redirected back. Try again to continue.',
+  },
+  server: {
+    title: 'Sign-in unavailable',
+    message: 'RepoReady could not finish signing you in right now. Try again in a moment.',
+  },
+};
+
+const DEFAULT_LOGIN_ERROR = {
+  title: 'Sign-in failed',
+  message: "We couldn't sign you in with GitHub. Please try again.",
+};
+
 export function LoginPage() {
   const searchParams = new URLSearchParams(window.location.search);
   const returnTo = searchParams.get('from');
-  const [error, setError] = useState(searchParams.get('error') === 'oauth');
+  const errorCode = searchParams.get('error');
+  const [error, setError] = useState(() =>
+    errorCode ? (LOGIN_ERROR_MESSAGES[errorCode] ?? DEFAULT_LOGIN_ERROR) : null
+  );
   const expired = searchParams.get('reason') === 'expired';
 
   const handleGitHubLogin = (selectAccount = false) => {
@@ -26,7 +57,7 @@ export function LoginPage() {
   };
 
   const handleRetry = () => {
-    setError(false);
+    setError(null);
     window.history.replaceState(null, '', window.location.pathname);
     handleGitHubLogin(false);
   };
@@ -54,8 +85,8 @@ export function LoginPage() {
           {error && (
             <ErrorState
               className="mb-6 px-4 py-6"
-              title="Sign-in failed"
-              message="We couldn't sign you in with GitHub. Please try again."
+              title={error.title}
+              message={error.message}
               onRetry={handleRetry}
             />
           )}

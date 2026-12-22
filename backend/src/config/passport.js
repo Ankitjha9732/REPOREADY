@@ -8,6 +8,17 @@ import { encryptToken, decryptToken } from '../utils/tokenCrypto.js';
 // In-memory store for development when MongoDB is not connected
 const userCache = new Map();
 
+function tagAuthError(error, reason) {
+  if (error && typeof error === 'object') {
+    try {
+      error.authReason = reason;
+    } catch {
+      // Ignore non-extensible errors; the controller still maps them safely.
+    }
+  }
+  return error;
+}
+
 // Helper to check if MongoDB is connected
 function isMongoDBConnected() {
   return mongoose.connection.readyState === 1; // 1 = connected
@@ -30,24 +41,37 @@ const githubStrategy = new GitHubStrategy(
       let user;
       const githubId = profile.id;
 
+      let encryptedAccessToken;
+      let encryptedRefreshToken;
+      try {
+        encryptedAccessToken = encryptToken(accessToken);
+        encryptedRefreshToken = refreshToken ? encryptToken(refreshToken) : undefined;
+      } catch (error) {
+        return done(tagAuthError(error, 'token_encryption'), undefined);
+      }
+
       if (isMongoDBConnected()) {
-        // Use MongoDB (tokens are encrypted at rest)
-        user = await User.findOne({ githubId });
-        if (user) {
-          // Update tokens if they exist
-          user.accessToken = encryptToken(accessToken);
-          if (refreshToken) user.refreshToken = encryptToken(refreshToken);
-          await user.save();
-        } else {
-          // Create new user
-          user = await User.create({
-            githubId,
-            username: profile.username ?? '',
-            email: profile.emails?.[0]?.value ?? '',
-            avatar: profile.photos?.[0]?.value ?? '',
-            accessToken: encryptToken(accessToken),
-            refreshToken: refreshToken ? encryptToken(refreshToken) : undefined,
-          });
+        try {
+          // Use MongoDB (tokens are encrypted at rest)
+          user = await User.findOne({ githubId });
+          if (user) {
+            // Update tokens if they exist
+            user.accessToken = encryptedAccessToken;
+            if (encryptedRefreshToken) user.refreshToken = encryptedRefreshToken;
+            await user.save();
+          } else {
+            // Create new user
+            user = await User.create({
+              githubId,
+              username: profile.username ?? '',
+              email: profile.emails?.[0]?.value ?? '',
+              avatar: profile.photos?.[0]?.value ?? '',
+              accessToken: encryptedAccessToken,
+              refreshToken: encryptedRefreshToken,
+            });
+          }
+        } catch (error) {
+          return done(tagAuthError(error, 'user_save'), undefined);
         }
       } else {
         // Use in-memory cache (development only; never persisted)
