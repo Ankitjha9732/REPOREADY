@@ -15,7 +15,14 @@ const RawSchema = z.object({
   GITHUB_CALLBACK_URL: z.string().trim().optional(),
   FRONTEND_URL: z.string().trim().optional(),
   CORS_ORIGIN: z.string().trim().optional(),
-  COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  COOKIE_SAMESITE: z.preprocess(
+    (v) => {
+      if (typeof v !== 'string') return v;
+      const trimmed = v.trim().toLowerCase();
+      return trimmed === '' ? undefined : trimmed;
+    },
+    z.enum(['lax', 'strict', 'none']).optional()
+  ),
   COOKIE_DOMAIN: z.string().trim().optional(),
   SESSION_TTL: z.coerce.number().int().positive().max(31536000).optional(),
   TRUST_PROXY: z.string().trim().optional(),
@@ -90,15 +97,32 @@ if (production && !FRONTEND_URL.startsWith('https://')) {
   fail('FRONTEND_URL must use https in production');
 }
 
-const CORS_ORIGIN_RAW = raw.CORS_ORIGIN || (production ? '' : FRONTEND_URL);
-if (!CORS_ORIGIN_RAW || !isHttpUrl(CORS_ORIGIN_RAW)) {
-  fail('CORS_ORIGIN must be set to the exact frontend http(s) origin');
+const CORS_ORIGIN_RAW = raw.CORS_ORIGIN || FRONTEND_URL;
+const corsEntries = CORS_ORIGIN_RAW.split(',')
+  .map((entry) => entry.trim())
+  .filter(Boolean);
+if (corsEntries.length === 0) {
+  fail('CORS_ORIGIN must include at least one exact http(s) origin');
 }
-if (CORS_ORIGIN_RAW.includes('*')) fail('CORS_ORIGIN must not contain a wildcard');
-const CORS_ORIGIN = new URL(CORS_ORIGIN_RAW).origin;
-if (production && !CORS_ORIGIN.startsWith('https://')) {
-  fail('CORS_ORIGIN must use https in production');
+const CORS_ORIGINS = [];
+for (const entry of corsEntries) {
+  if (entry.includes('*')) fail('CORS_ORIGIN must not contain a wildcard');
+  if (!isHttpUrl(entry)) {
+    fail('CORS_ORIGIN must contain exact http(s) origins');
+  }
+  const origin = new URL(entry).origin;
+  if (production) {
+    const hostname = new URL(origin).hostname;
+    const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
+    if (!origin.startsWith('https://') && !isLocal) {
+      fail('CORS_ORIGIN non-local origins must use https in production');
+    }
+  }
+  if (!CORS_ORIGINS.includes(origin)) {
+    CORS_ORIGINS.push(origin);
+  }
 }
+const CORS_ORIGIN = CORS_ORIGINS[0];
 
 if (raw.GITHUB_CALLBACK_URL) {
   if (!isHttpUrl(raw.GITHUB_CALLBACK_URL)) {
@@ -134,8 +158,15 @@ const TRUST_PROXY = parseTrustProxy(raw.TRUST_PROXY, production);
 // Session lifetime in seconds; shared by the cookie maxAge and the session
 // store TTL so an expired cookie and an expired stored session line up.
 const SESSION_TTL = raw.SESSION_TTL ?? 604800; // 7 days
+// Cross-origin deployments (Vercel frontend + Render backend) require
+// SameSite=None with Secure=true in production; local HTTP dev uses Lax.
+const COOKIE_SAMESITE = raw.COOKIE_SAMESITE ?? (production ? 'none' : 'lax');
+const COOKIE_DOMAIN = raw.COOKIE_DOMAIN || undefined;
+if (production && COOKIE_DOMAIN && /^(localhost|127\.0\.0\.1)$/i.test(COOKIE_DOMAIN)) {
+  fail('COOKIE_DOMAIN must not be set to localhost in production');
+}
 
-if (raw.COOKIE_SAMESITE === 'none' && !production) {
+if (COOKIE_SAMESITE === 'none' && !production) {
   console.warn('[config] COOKIE_SAMESITE=none requires HTTPS; browsers may reject it in local development');
 }
 
@@ -149,8 +180,9 @@ export const env = Object.freeze({
   GITHUB_CALLBACK_URL: raw.GITHUB_CALLBACK_URL || '',
   FRONTEND_URL,
   CORS_ORIGIN,
-  COOKIE_SAMESITE: raw.COOKIE_SAMESITE,
-  COOKIE_DOMAIN: raw.COOKIE_DOMAIN || undefined,
+  CORS_ORIGINS: Object.freeze(CORS_ORIGINS),
+  COOKIE_SAMESITE,
+  COOKIE_DOMAIN,
   SESSION_TTL,
   TRUST_PROXY,
   TOKEN_ENC_KEY: raw.TOKEN_ENC_KEY || '',

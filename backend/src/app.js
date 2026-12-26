@@ -18,12 +18,24 @@ import { originCheck } from './middleware/originCheck.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { releaseAllAnalysisLocks } from './utils/analysisLock.js';
+import { formatSafeError } from './utils/safeErrorLog.js';
 
 // Connect to MongoDB (the server still boots if the database is unavailable
 // so that health endpoints and OAuth can respond during development).
 const MONGO_RETRY_MS = 5000;
 let mongoRetryTimer = null;
 let mongoConnecting = false;
+let lastMongoError = null;
+
+function hasExplicitDatabaseName(uri) {
+  const qIdx = uri.indexOf('?');
+  const base = qIdx === -1 ? uri : uri.slice(0, qIdx);
+  const schemeIdx = base.indexOf('://');
+  if (schemeIdx === -1) return false;
+  const slashIdx = base.indexOf('/', schemeIdx + 3);
+  if (slashIdx === -1) return false;
+  return base.slice(slashIdx + 1).trim().length > 0;
+}
 
 async function connectMongo() {
   if (
@@ -36,14 +48,20 @@ async function connectMongo() {
 
   mongoConnecting = true;
   try {
-    await mongoose.connect(env.MONGODB_URI, {
+    const connectOptions = {
       serverSelectionTimeoutMS: 10000,
       connectTimeoutMS: 10000,
-    });
-    console.log('Connected to MongoDB');
+    };
+    if (!hasExplicitDatabaseName(env.MONGODB_URI)) {
+      connectOptions.dbName = 'readydb';
+    }
+    await mongoose.connect(env.MONGODB_URI, connectOptions);
+    lastMongoError = null;
+    console.log(`Connected to MongoDB (db=${mongoose.connection.name})`);
   } catch (err) {
+    lastMongoError = err;
     console.error(
-      `MongoDB connection failed (${err?.name || 'Error'}); retrying in ${MONGO_RETRY_MS / 1000}s`
+      `[mongo] Initial connection failed (${formatSafeError(err)}); retrying in ${MONGO_RETRY_MS / 1000}s`
     );
     if (!mongoRetryTimer) {
       mongoRetryTimer = setTimeout(() => {
@@ -58,7 +76,8 @@ async function connectMongo() {
 }
 
 mongoose.connection.on('error', (err) => {
-  console.error(`MongoDB connection error (${err?.name || 'Error'})`);
+  lastMongoError = err;
+  console.error(`[mongo] Connection error (${formatSafeError(err)})`);
 });
 
 void connectMongo();
@@ -70,10 +89,11 @@ void connectMongo();
 const sessionStore = createSessionStore();
 if (env.NODE_ENV === 'production') {
   try {
-    await assertSessionStoreReady();
-  } catch {
+    await assertSessionStoreReady(15000);
+  } catch (err) {
+    const rootCause = lastMongoError || err;
     console.error(
-      '[session] Session store database is unreachable at startup; refusing to start.'
+      `[session] Session store database is unreachable at startup (${formatSafeError(rootCause)}); refusing to start.`
     );
     process.exit(1);
   }
@@ -88,12 +108,20 @@ if (env.TRUST_PROXY !== false) {
 }
 
 // Middleware
-app.use(
-  cors({
-    origin: env.CORS_ORIGIN,
-    credentials: true,
-  })
-);
+const allowedOrigins = new Set(env.CORS_ORIGINS);
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.has(origin)) return callback(null, origin);
+    return callback(null, false);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
+};
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 app.use(sanitizeRequest);

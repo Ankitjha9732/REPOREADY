@@ -2,6 +2,7 @@ import session, { Store } from 'express-session';
 import MongoStore from 'connect-mongo';
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
+import { formatSafeError } from '../utils/safeErrorLog.js';
 
 // Custom cookie name so the session cookie is not the well-known default
 // "connect.sid" (which advertises the stack to scanners).
@@ -58,12 +59,13 @@ class FailClosedSessionStore extends Store {
     this.lastWarningAt = 0;
   }
 
-  warn(reason) {
+  warn(reason, err) {
     const now = Date.now();
     if (now - this.lastWarningAt < WARNING_THROTTLE_MS) return;
     this.lastWarningAt = now;
+    const details = err ? `${reason}; ${formatSafeError(err)}` : reason;
     console.warn(
-      `[session] Session store unavailable (${reason}); requests are treated as unauthenticated until it recovers.`
+      `[session] Session store unavailable (${details}); requests are treated as unauthenticated until it recovers.`
     );
   }
 
@@ -72,7 +74,7 @@ class FailClosedSessionStore extends Store {
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      this.warn('timed out');
+      this.warn('read timed out');
       cb(null, null);
     }, this.timeoutMs);
     timer.unref?.();
@@ -82,7 +84,7 @@ class FailClosedSessionStore extends Store {
         settled = true;
         clearTimeout(timer);
         if (err) {
-          this.warn(err?.name || 'read failed');
+          this.warn('read failed', err);
           cb(null, null);
           return;
         }
@@ -92,7 +94,7 @@ class FailClosedSessionStore extends Store {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      this.warn(err?.name || 'read failed');
+      this.warn('read failed', err);
       cb(null, null);
     }
   }
@@ -104,7 +106,7 @@ class FailClosedSessionStore extends Store {
       settled = true;
       clearTimeout(timer);
       if (err) {
-        this.warn(err?.name || `${operation} failed`);
+        this.warn(`${operation} failed`, err);
       }
       // Swallow errors: the next read simply sees no session (fail closed).
       cb(null);
@@ -112,7 +114,7 @@ class FailClosedSessionStore extends Store {
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      this.warn('timed out');
+      this.warn(`${operation} timed out`);
       cb(null);
     }, this.timeoutMs);
     timer.unref?.();
@@ -184,6 +186,7 @@ export function createSessionMiddleware({ store }) {
     resave: false,
     saveUninitialized: false,
     rolling: false,
+    proxy: env.TRUST_PROXY !== false,
     cookie: {
       ...sessionCookieOptions(),
       maxAge: env.SESSION_TTL * 1000,

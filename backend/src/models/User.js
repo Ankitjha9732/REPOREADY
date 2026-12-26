@@ -5,8 +5,8 @@ const UserSchema = new Schema(
   {
     githubId: { type: Number, required: true, unique: true },
     username: { type: String, required: true, unique: true },
-    email: { type: String, required: true, unique: true },
-    avatar: { type: String, required: true },
+    email: { type: String, default: '' },
+    avatar: { type: String, default: '' },
     accessToken: { type: String, required: true },
     refreshToken: { type: String },
   },

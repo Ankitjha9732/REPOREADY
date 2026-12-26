@@ -38,8 +38,8 @@ private repository contents in reports.
   single leading `/`, no scheme, `//`, backslashes, or control characters);
   anything else falls back to the dashboard.
 - Cookie and store lifetime share `SESSION_TTL` seconds (default 604800 = 7
-  days); `sameSite` is configurable (`lax` by default) and cookies are `secure`
-  in production.
+  days); `sameSite` defaults to `none` in production (for cross-domain Vercel +
+  Render) and `lax` in development, and cookies are `secure` in production.
 - Logout destroys the stored session and clears the cookie (`repoready.sid`).
 - The frontend treats a `401` on protected calls as session expiry: it clears
   auth state and the TanStack Query cache once (single-flight guard) and

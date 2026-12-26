@@ -1,8 +1,10 @@
 import passport from 'passport';
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { toPublicUser } from '../utils/publicUser.js';
 import { sanitizeReturnPath } from '../utils/returnPath.js';
 import { SESSION_COOKIE_NAME, sessionCookieOptions } from '../middleware/session.js';
+import { formatSafeError } from '../utils/safeErrorLog.js';
 
 const FRONTEND_URL = env.FRONTEND_URL.replace(/\/+$/, '');
 const DEFAULT_LOGIN_REDIRECT = `${FRONTEND_URL}/dashboard`;
@@ -23,9 +25,8 @@ function safeErrorName(error) {
 }
 
 function logOAuthFailure(reason, error) {
-  console.warn(
-    `[auth] GitHub OAuth failed (reason=${reason}, error=${safeErrorName(error)})`
-  );
+  const details = error ? `, ${formatSafeError(error)}` : '';
+  console.warn(`[auth] GitHub OAuth failed (reason=${reason}${details})`);
 }
 
 function classifyPassportError(error) {
@@ -82,6 +83,14 @@ function classifyPassportFailure(req, info) {
  * callback; anything unexpected falls back to the dashboard).
  */
 export const githubLogin = (req, res, next) => {
+  if (env.NODE_ENV === 'production' && mongoose.connection.readyState !== 1) {
+    console.error(
+      `[auth] Cannot initiate GitHub OAuth: MongoDB connection unavailable (readyState=${mongoose.connection.readyState})`
+    );
+    res.redirect(loginErrorRedirect('server'));
+    return;
+  }
+
   const selectAccount = req.query.selectAccount === 'true';
   const wantPrivate = req.query.scope === 'private';
 
@@ -96,8 +105,24 @@ export const githubLogin = (req, res, next) => {
   }
 
   const returnTo = sanitizeReturnPath(req.query.from);
-  if (returnTo) {
+  if (returnTo && req.session) {
     req.session.returnTo = returnTo;
+  }
+
+  // Persist the session (including OAuth state and returnTo) to MongoDB
+  // before sending the 302 redirect so the callback always finds the state.
+  if (typeof res.redirect === 'function' && typeof req.session?.save === 'function') {
+    const originalRedirect = res.redirect.bind(res);
+    res.redirect = (...args) => {
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          logOAuthFailure('session_save', saveErr);
+          originalRedirect(loginErrorRedirect('session'));
+          return;
+        }
+        originalRedirect(...args);
+      });
+    };
   }
 
   passport.authenticate('github', options)(req, res, next);
@@ -136,7 +161,19 @@ export const githubCallback = (req, res, next) => {
         res.redirect(loginErrorRedirect('session'));
         return;
       }
-      res.redirect(returnTo ? `${FRONTEND_URL}${returnTo}` : DEFAULT_LOGIN_REDIRECT);
+      const target = returnTo ? `${FRONTEND_URL}${returnTo}` : DEFAULT_LOGIN_REDIRECT;
+      if (typeof req.session?.save === 'function') {
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            logOAuthFailure('login_session_save', saveErr);
+            res.redirect(loginErrorRedirect('session'));
+            return;
+          }
+          res.redirect(target);
+        });
+        return;
+      }
+      res.redirect(target);
     });
   })(req, res, next);
 };

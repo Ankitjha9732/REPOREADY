@@ -1247,3 +1247,191 @@ test('login stores only a sanitized return path; callback redirects only to it',
     passport.authenticate = realAuthenticate;
   }
 });
+
+test('CORS supports multiple origins with credentials and preflight, never wildcard', async () => {
+  const cors = (await import('cors')).default;
+  const allowed = new Set(['https://repoready-beryl.vercel.app', 'http://localhost:5173']);
+  const corsOptions = {
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      if (allowed.has(origin)) return callback(null, origin);
+      return callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    optionsSuccessStatus: 204,
+  };
+  const app = express();
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
+  app.get('/api/auth/me', (_req, res) => res.status(401).json({ error: 'Unauthorized' }));
+  const handle = await startServer(app);
+  try {
+    const prodRes = await fetch(`${handle.baseUrl}/api/auth/me`, {
+      headers: { Origin: 'https://repoready-beryl.vercel.app' },
+    });
+    assert.equal(prodRes.status, 401);
+    assert.equal(
+      prodRes.headers.get('access-control-allow-origin'),
+      'https://repoready-beryl.vercel.app'
+    );
+    assert.equal(prodRes.headers.get('access-control-allow-credentials'), 'true');
+
+    const preflightRes = await fetch(`${handle.baseUrl}/api/auth/me`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:5173',
+        'Access-Control-Request-Method': 'GET',
+      },
+    });
+    assert.equal(preflightRes.status, 204);
+    assert.equal(
+      preflightRes.headers.get('access-control-allow-origin'),
+      'http://localhost:5173'
+    );
+    assert.equal(preflightRes.headers.get('access-control-allow-credentials'), 'true');
+
+    const blockedRes = await fetch(`${handle.baseUrl}/api/auth/me`, {
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(blockedRes.headers.get('access-control-allow-origin'), null);
+  } finally {
+    await stopServer(handle.server);
+  }
+});
+
+test('production env defaults to SameSite=none cookies and supports multi-origin CORS', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const script = `
+    import { env } from './src/config/env.js';
+    import { sessionCookieOptions } from './src/middleware/session.js';
+    console.log(JSON.stringify({
+      corsOrigins: env.CORS_ORIGINS,
+      cookie: sessionCookieOptions(),
+    }));
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      FRONTEND_URL: 'https://repoready-beryl.vercel.app',
+      CORS_ORIGIN: 'https://repoready-beryl.vercel.app,http://localhost:5173',
+      MONGODB_URI: 'mongodb+srv://u:p@cluster.example.mongodb.net/readydb',
+      SESSION_SECRET: 'a'.repeat(32),
+      TOKEN_ENC_KEY: '11'.repeat(32),
+      GITHUB_CLIENT_ID: 'cid',
+      GITHUB_CLIENT_SECRET: 'csecret',
+      GITHUB_CALLBACK_URL: 'https://repoready-3.onrender.com/api/auth/github/callback',
+      COOKIE_SAMESITE: '',
+      COOKIE_DOMAIN: '',
+    },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const parsed = JSON.parse(result.stdout.trim().split(/\r?\n/).pop());
+  assert.deepEqual(parsed.corsOrigins, [
+    'https://repoready-beryl.vercel.app',
+    'http://localhost:5173',
+  ]);
+  assert.equal(parsed.cookie.httpOnly, true);
+  assert.equal(parsed.cookie.secure, true);
+  assert.equal(parsed.cookie.sameSite, 'none');
+  assert.equal('domain' in parsed.cookie, false);
+});
+
+test('missing deserialized user yields 401 instead of 500', async () => {
+  const realFindById = User.findById;
+  await withSessionHarness(async ({ base }) => {
+    const login = await sessionRequest(base, '/test/session/login', {
+      method: 'POST',
+      origin: ORIGIN,
+      body: {},
+    });
+    const cookie = sessionCookieFrom(login.setCookies);
+    assert.ok(cookie);
+    User.findById = async () => null;
+    try {
+      const me = await sessionRequest(base, '/api/auth/me', { cookie });
+      assert.equal(me.status, 401);
+    } finally {
+      User.findById = realFindById;
+    }
+  });
+});
+
+test('githubLogin and githubCallback save session before redirecting', () => {
+  const realAuthenticate = passport.authenticate;
+  try {
+    let savedBeforeRedirect = false;
+    let saved = false;
+    passport.authenticate = () => (_req, res) => {
+      res.redirect('https://github.com/login/oauth/authorize');
+    };
+    const loginReq = {
+      query: { from: '/repositories' },
+      session: {
+        save(cb) {
+          saved = true;
+          cb(null);
+        },
+      },
+    };
+    const loginRes = {
+      redirectedTo: null,
+      redirect(url) {
+        savedBeforeRedirect = saved;
+        this.redirectedTo = url;
+      },
+    };
+    githubLogin(loginReq, loginRes, () => {});
+    assert.equal(savedBeforeRedirect, true);
+    assert.equal(loginRes.redirectedTo, 'https://github.com/login/oauth/authorize');
+
+    let cbSavedBeforeRedirect = false;
+    let cbSaved = false;
+    passport.authenticate = (_name, cb) => (_req, _res, next) =>
+      cb(null, { _id: 'user-1' }, next);
+    const cbReq = {
+      session: {
+        returnTo: '/repositories',
+        save(cb) {
+          cbSaved = true;
+          cb(null);
+        },
+      },
+      login(_user, cb) {
+        cb(null);
+      },
+    };
+    const cbRes = {
+      redirectedTo: null,
+      redirect(url) {
+        cbSavedBeforeRedirect = cbSaved;
+        this.redirectedTo = url;
+      },
+    };
+    githubCallback(cbReq, cbRes, () => {});
+    assert.equal(cbSavedBeforeRedirect, true);
+    assert.equal(
+      cbRes.redirectedTo,
+      `${env.FRONTEND_URL.replace(/\/+$/, '')}/repositories`
+    );
+  } finally {
+    passport.authenticate = realAuthenticate;
+  }
+});
+
+test('formatSafeError preserves metadata and redacts MongoDB URIs', async () => {
+  const { formatSafeError } = await import('../src/utils/safeErrorLog.js');
+  const err = Object.assign(
+    new Error('failed connecting to mongodb+srv://user:supersecret@cluster.mongodb.net/readydb'),
+    { name: 'MongoServerError', code: 8000 }
+  );
+  const formatted = formatSafeError(err);
+  assert.match(formatted, /name=MongoServerError/);
+  assert.match(formatted, /code=8000/);
+  assert.equal(formatted.includes('supersecret'), false);
+  assert.equal(formatted.includes('mongodb+srv://user'), false);
+});

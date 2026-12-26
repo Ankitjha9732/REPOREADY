@@ -12,10 +12,10 @@ Browser -> https://<vercel-app>            (frontend/vercel.json)
 Because the `/api` rewrite is same-origin, the session cookie is host-only on
 the Vercel domain and no cross-site cookie settings are needed.
 
-Before deploying, replace the placeholder in `frontend/vercel.json`:
+Before deploying, check `frontend/vercel.json`:
 
 ```json
-"destination": "https://YOUR-BACKEND-HOST.onrender.com/api/:path*"
+"destination": "https://repoready-3.onrender.com/api/:path*"
 ```
 
 Use the backend's real origin (no trailing slash) and keep the `/api/:path*`
@@ -27,10 +27,9 @@ suffix. The `/api` rule must stay above the SPA fallback rule.
 - Framework preset: Vite
 - Build command: `npm run build`
 - Output directory: `dist`
-- Environment variables: leave `VITE_BACKEND_URL` **unset** (or empty) in
-  Production. The app defaults to same-origin `/api` in production builds.
-  Only set it to an absolute backend origin if you deliberately stop using the
-  `/api` rewrite.
+- Environment variables: set `VITE_BACKEND_URL=https://repoready-3.onrender.com`
+  for direct cross-origin API calls (or leave it unset to use the same-origin
+  `/api` rewrite in `frontend/vercel.json`).
 - Do not add `rewrites` in the Vercel dashboard that shadow `vercel.json`.
 
 ## Backend environment variables
@@ -41,21 +40,21 @@ examples only; never commit real secrets.
 | Variable | Production value |
 | --- | --- |
 | `NODE_ENV` | `production` |
-| `PORT` | Platform-provided port (or `5002`) |
+| `PORT` | `5002` (or platform-provided port) |
 | `FRONTEND_URL` | `https://repoready-beryl.vercel.app` |
-| `CORS_ORIGIN` | `https://repoready-beryl.vercel.app` |
+| `CORS_ORIGIN` | `https://repoready-beryl.vercel.app` (or comma-separated origins) |
 | `GITHUB_CLIENT_ID` | Production GitHub OAuth App client id |
 | `GITHUB_CLIENT_SECRET` | Production GitHub OAuth App client secret |
-| `GITHUB_CALLBACK_URL` | `https://repoready-beryl.vercel.app/api/auth/github/callback` |
-| `MONGODB_URI` | Atlas connection string for the production database |
+| `GITHUB_CALLBACK_URL` | `https://repoready-3.onrender.com/api/auth/github/callback` |
+| `MONGODB_URI` | Atlas connection string for the `readydb` database |
 | `SESSION_SECRET` | At least 32 random characters |
 | `TOKEN_ENC_KEY` | 32 bytes as 64 hex chars or base64 |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENAI_API_KEY` | At least one provider key |
 | `AI_DAILY_CAP` | Per-user daily AI request cap (default `100`) |
-| `COOKIE_SAMESITE` | `lax` |
+| `COOKIE_SAMESITE` | `none` (default in production for cross-domain Vercel + Render) |
 | `COOKIE_DOMAIN` | Unset (host-only cookie) |
 | `SESSION_TTL` | Optional, seconds (default `604800`) |
-| `TRUST_PROXY` | `2` (see below) |
+| `TRUST_PROXY` | `1` (direct Render proxy; use `2` only if proxied via Vercel rewrite) |
 
 `FRONTEND_URL`, `CORS_ORIGIN`, and `GITHUB_CALLBACK_URL` must all use `https`
 in production; startup fails fast otherwise.

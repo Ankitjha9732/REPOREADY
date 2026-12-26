@@ -30,6 +30,7 @@ const githubStrategy = new GitHubStrategy(
     clientID: env.GITHUB_CLIENT_ID,
     clientSecret: env.GITHUB_CLIENT_SECRET,
     callbackURL: env.GITHUB_CALLBACK_URL,
+    proxy: env.TRUST_PROXY !== false,
     // Least-privilege default. Private repositories are opt-in via the
     // ?scope=private re-authorization flow (classic OAuth has no read-only
     // repository scope; `public_repo` still permits writes to public repos).
@@ -39,7 +40,10 @@ const githubStrategy = new GitHubStrategy(
   async (accessToken, refreshToken, profile, done) => {
     try {
       let user;
-      const githubId = profile.id;
+      const githubId = Number(profile.id);
+      const username = profile.username || `github-${profile.id}`;
+      const email = profile.emails?.[0]?.value ?? '';
+      const avatar = profile.photos?.[0]?.value ?? '';
 
       let encryptedAccessToken;
       let encryptedRefreshToken;
@@ -55,7 +59,9 @@ const githubStrategy = new GitHubStrategy(
           // Use MongoDB (tokens are encrypted at rest)
           user = await User.findOne({ githubId });
           if (user) {
-            // Update tokens if they exist
+            user.username = username;
+            if (email) user.email = email;
+            if (avatar) user.avatar = avatar;
             user.accessToken = encryptedAccessToken;
             if (encryptedRefreshToken) user.refreshToken = encryptedRefreshToken;
             await user.save();
@@ -63,9 +69,9 @@ const githubStrategy = new GitHubStrategy(
             // Create new user
             user = await User.create({
               githubId,
-              username: profile.username ?? '',
-              email: profile.emails?.[0]?.value ?? '',
-              avatar: profile.photos?.[0]?.value ?? '',
+              username,
+              email,
+              avatar,
               accessToken: encryptedAccessToken,
               refreshToken: encryptedRefreshToken,
             });
@@ -73,11 +79,18 @@ const githubStrategy = new GitHubStrategy(
         } catch (error) {
           return done(tagAuthError(error, 'user_save'), undefined);
         }
+      } else if (env.NODE_ENV === 'production') {
+        return done(
+          tagAuthError(new Error('Database connection is unavailable'), 'user_save'),
+          undefined
+        );
       } else {
         // Use in-memory cache (development only; never persisted)
         user = userCache.get(githubId);
         if (user) {
-          // Update tokens
+          user.username = username;
+          if (email) user.email = email;
+          if (avatar) user.avatar = avatar;
           user.accessToken = accessToken;
           user.refreshToken = refreshToken ?? user.refreshToken;
           userCache.set(githubId, user);
@@ -86,9 +99,9 @@ const githubStrategy = new GitHubStrategy(
           user = {
             _id: new mongoose.Types.ObjectId().toString(), // Mock ObjectId string
             githubId,
-            username: profile.username ?? '',
-            email: profile.emails?.[0]?.value ?? '',
-            avatar: profile.photos?.[0]?.value ?? '',
+            username,
+            email,
+            avatar,
             accessToken,
             refreshToken,
             createdAt: new Date(),
@@ -127,9 +140,12 @@ passport.deserializeUser(async (id, done) => {
   try {
     let user;
     if (isMongoDBConnected()) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return done(null, false);
+      }
       const doc = await User.findById(new mongoose.Types.ObjectId(id));
       if (!doc) {
-        return done(new Error('User not found'), null);
+        return done(null, false);
       }
       // Hand the request a detached plain object with decrypted tokens so
       // controllers can call GitHub without ever exposing ciphertext.
@@ -155,7 +171,7 @@ passport.deserializeUser(async (id, done) => {
       }
     }
     if (!user) {
-      return done(new Error('User not found'), null);
+      return done(null, false);
     }
     done(null, user);
   } catch (error) {

@@ -12,7 +12,7 @@ function originFromReferer(referer) {
 
 /**
  * CSRF defence that does not depend on cookie SameSite: every state-changing
- * request must carry an Origin (or Referer) that exactly matches CORS_ORIGIN.
+ * request must carry an Origin (or Referer) that matches an allowed CORS origin.
  */
 export function originCheck(req, res, next) {
   if (SAFE_METHODS.has(req.method)) {
@@ -25,7 +25,7 @@ export function originCheck(req, res, next) {
     res.status(403).json({ error: 'Missing Origin header' });
     return;
   }
-  if (origin !== env.CORS_ORIGIN) {
+  if (!env.CORS_ORIGINS.includes(origin)) {
     res.status(403).json({ error: 'Origin not allowed' });
     return;
   }
