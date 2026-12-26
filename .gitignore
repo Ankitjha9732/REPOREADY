@@ -28,3 +28,8 @@ cookies.txt
 *.njsproj
 *.sln
 *.sw?
+
+# Local tooling & verification artifacts
+.claude/
+morph-menu-verification/
+frontend/screenshots/

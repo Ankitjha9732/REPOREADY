@@ -128,8 +128,7 @@ lifetime in seconds, default `604800`).
 
 OAuth failures redirect to `/login?error=<code>` using a fixed set of codes
 (`state`, `denied`, `github`, `session`, `server`); raw provider and database
-error details are only logged server-side. See `DEPLOYMENT.md` for the full
-production checklist.
+error details are only logged server-side.
 
 ## Security regression checks
 
