@@ -716,8 +716,8 @@
 
   .showcase-badge {
     position: absolute;
-    top: 3.5%;
-    right: 4%;
+    top: 2.5%;
+    right: 3%;
     z-index: 30;
     display: inline-flex;
     align-items: center;
@@ -764,24 +764,24 @@
   }
 
   .showcase-card--main {
-    --showcase-left: 6.5%;
-    --showcase-top: 6%;
+    --showcase-left: 4%;
+    --showcase-top: 8%;
     --showcase-width: 52%;
-    --showcase-height: 74%;
+    --showcase-height: 78%;
   }
 
   .showcase-card--analysis {
-    --showcase-left: 59%;
-    --showcase-top: 9%;
-    --showcase-width: 37%;
-    --showcase-height: 34%;
+    --showcase-left: 58.5%;
+    --showcase-top: 8%;
+    --showcase-width: 37.5%;
+    --showcase-height: 36%;
   }
 
   .showcase-card--topics {
-    --showcase-left: 51%;
-    --showcase-top: 38%;
-    --showcase-width: 31%;
-    --showcase-height: 51%;
+    --showcase-left: 53%;
+    --showcase-top: 47%;
+    --showcase-width: 36%;
+    --showcase-height: 46%;
   }
 
   .showcase-card-inner {

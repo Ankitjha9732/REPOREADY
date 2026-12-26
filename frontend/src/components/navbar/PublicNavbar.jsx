@@ -12,10 +12,8 @@ import { cn } from '../../utils/cn';
 const DEFAULT_LINKS = [
   { id: 'how-it-works', label: 'How it works', href: '#how-it-works' },
   { id: 'features', label: 'Features', href: '#features' },
-  { id: 'example', label: 'Example', href: '#what-you-get' },
+  { id: 'example', label: 'Example', href: '#example' },
 ];
-
-const SCROLL_THRESHOLD = 24;
 
 const navButtonBase =
   'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] font-semibold transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg touch-target';
@@ -88,6 +86,7 @@ export function PublicNavbar({
 }) {
   const [active, setActive] = useState(null);
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const stars = useGithubStars(githubHref);
   const hasStars = typeof stars === 'number';
@@ -95,21 +94,14 @@ export function PublicNavbar({
   const ratiosRef = useRef(new Map());
 
   useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      setScrolled(window.scrollY > SCROLL_THRESHOLD);
-    };
-    const onScroll = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(update);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 12);
     };
 
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', handleScroll);
     };
   }, []);
 
@@ -144,138 +136,139 @@ export function PublicNavbar({
     if (sectionId) setActive(sectionId);
   }, []);
 
+  const headerSurfaceClass = menuOpen
+    ? theme === 'light'
+      ? 'bg-bg/85 backdrop-blur-xl border-b border-border shadow-[0_4px_30px_rgba(0,0,0,0.08)]'
+      : 'bg-neutral-950/80 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.35)]'
+    : scrolled
+      ? theme === 'light'
+        ? 'bg-bg/70 backdrop-blur-xl border-b border-border shadow-[0_4px_30px_rgba(0,0,0,0.08)]'
+        : 'bg-neutral-950/45 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.35)]'
+      : 'bg-transparent border-b border-transparent shadow-none backdrop-blur-none';
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50">
-      <div className="container-wide pt-3.5 max-md:pt-0">
-        <div
-          className={cn(
-            'relative flex h-12 items-center justify-between gap-4 transition-transform duration-200 ease-out motion-reduce:transition-none max-md:h-14 max-md:translate-none',
-            scrolled ? 'translate-y-5' : 'translate-y-0'
-          )}
-        >
-          <div
+    <header
+      className={cn(
+        'fixed top-0 left-0 right-0 z-50 w-full transition-all duration-300 ease-in-out',
+        headerSurfaceClass
+      )}
+    >
+      <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center justify-between px-4 md:px-6">
+        <div className="flex min-w-0 items-center gap-6">
+          <Link
+            to={brandHref}
+            className="flex min-w-0 shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg touch-target"
+            aria-label={`${brandName} home`}
+          >
+            <Logo variant="wordmark" height={28} decorative />
+          </Link>
+
+          <span
             aria-hidden="true"
-            className={cn(
-              'nav-glass pointer-events-none absolute inset-0 mx-3 rounded-3xl shadow-elevated transition-opacity duration-200 ease-out motion-reduce:transition-none max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:bottom-auto max-md:mx-0 max-md:h-14 max-md:rounded-none max-md:shadow-none',
-              scrolled ? 'opacity-100' : 'opacity-0'
-            )}
-          />
+            className="hidden select-none text-base font-medium leading-none text-text-subtle md:inline"
+          >
+            /
+          </span>
 
-          <div className="relative z-10 flex min-w-0 items-center gap-3">
-            <Link
-              to={brandHref}
-              className="flex min-w-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg touch-target"
-              aria-label={`${brandName} home`}
+          <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
+            {links.map((link) => {
+              const sectionId =
+                link.sectionId ?? (link.href?.startsWith('#') ? link.href.slice(1) : undefined);
+              return (
+                <NavItem
+                  key={link.id ?? link.href ?? link.label}
+                  item={link}
+                  active={Boolean(sectionId) && active === sectionId}
+                  onSelect={handleDesktopSelect}
+                />
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="hidden items-center gap-3 md:flex">
+            <ThemeToggle className="h-9 w-9 rounded-[10px] bg-bg-elevated/70 hover:bg-bg-hover/80" />
+
+            <a
+              href={githubHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${brandName} on GitHub${starsLabel}`}
+              title="Open the RepoReady GitHub repo"
+              className={hasStars ? navRepoButton : navIconButton}
             >
-              <Logo variant="wordmark" height={28} decorative className="px-3 max-md:px-0" />
+              <GithubIcon size={16} />
+              {hasStars && <span aria-hidden="true">{formatCount(stars)}</span>}
+            </a>
+
+            <Link to={ctaHref} className={cn(navButtonBase, navPrimary)}>
+              <GithubIcon size={16} />
+              {ctaLabel}
             </Link>
+          </div>
 
-            <span
-              aria-hidden="true"
-              className="hidden select-none text-base font-medium leading-none text-text-subtle md:inline"
-            >
-              /
-            </span>
-
-            <nav aria-label="Primary" className="hidden items-center gap-6 md:flex lg:gap-10">
-              {links.map((link) => {
+          <MorphMenu
+            label="Mobile"
+            onOpenChange={setMenuOpen}
+            triggerIcon={<Menu className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />}
+            items={[
+              ...links.map((link) => {
                 const sectionId =
                   link.sectionId ?? (link.href?.startsWith('#') ? link.href.slice(1) : undefined);
-                return (
-                  <NavItem
-                    key={link.id ?? link.href ?? link.label}
-                    item={link}
-                    active={Boolean(sectionId) && active === sectionId}
-                    onSelect={handleDesktopSelect}
-                  />
-                );
-              })}
-            </nav>
-          </div>
-
-          <div className="relative z-10 flex items-center gap-2 lg:gap-2.5">
-            <div className="hidden items-center gap-2 md:flex lg:gap-2.5">
-              <ThemeToggle className="h-9 w-9 rounded-[10px] bg-bg-elevated/70 hover:bg-bg-hover/80" />
-
-              <a
-                href={githubHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${brandName} on GitHub${starsLabel}`}
-                title="Open the RepoReady GitHub repo"
-                className={hasStars ? navRepoButton : navIconButton}
-              >
-                <GithubIcon size={16} />
-                {hasStars && <span aria-hidden="true">{formatCount(stars)}</span>}
-              </a>
-
-              <Link to={ctaHref} className={cn(navButtonBase, navPrimary)}>
-                <GithubIcon size={16} />
-                {ctaLabel}
-              </Link>
-            </div>
-
-            <MorphMenu
-              label="Mobile"
-              triggerIcon={<Menu className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />}
-              items={[
-                ...links.map((link) => {
-                  const sectionId =
-                    link.sectionId ?? (link.href?.startsWith('#') ? link.href.slice(1) : undefined);
-                  return {
-                    id: link.id ?? link.href ?? link.label,
-                    type: 'link',
-                    label: link.label,
-                    href: link.href,
-                    active: Boolean(sectionId) && active === sectionId,
-                    onClick: () => {
-                      if (sectionId) setActive(sectionId);
-                    },
-                  };
-                }),
-                { id: 'mobile-divider-1', type: 'divider' },
-                {
-                  id: 'theme',
-                  type: 'button',
-                  label: theme === 'dark' ? 'Light theme' : 'Dark theme',
-                  icon:
-                    theme === 'dark' ? (
-                      <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
-                    ) : (
-                      <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
-                    ),
-                  onClick: toggleTheme,
-                  keepOpen: true,
-                },
-                { id: 'mobile-divider-2', type: 'divider' },
-                {
-                  id: 'github-repo',
+                return {
+                  id: link.id ?? link.href ?? link.label,
                   type: 'link',
-                  label: hasStars ? (
-                    <>
-                      GitHub repo{' '}
-                      <span className="text-xs font-medium tabular-nums text-text-muted">
-                        {formatCount(stars)}
-                      </span>
-                    </>
+                  label: link.label,
+                  href: link.href,
+                  active: Boolean(sectionId) && active === sectionId,
+                  onClick: () => {
+                    if (sectionId) setActive(sectionId);
+                  },
+                };
+              }),
+              { id: 'mobile-divider-1', type: 'divider' },
+              {
+                id: 'theme',
+                type: 'button',
+                label: theme === 'dark' ? 'Light theme' : 'Dark theme',
+                icon:
+                  theme === 'dark' ? (
+                    <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
                   ) : (
-                    'GitHub repo'
+                    <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
                   ),
-                  icon: <GithubIcon size={18} />,
-                  href: githubHref,
-                  external: true,
-                },
-                {
-                  id: 'connect-github',
-                  type: 'link',
-                  label: ctaLabel,
-                  icon: <GithubIcon size={18} />,
-                  href: ctaHref,
-                  variant: 'primary',
-                },
-              ]}
-            />
-          </div>
+                onClick: toggleTheme,
+                keepOpen: true,
+              },
+              { id: 'mobile-divider-2', type: 'divider' },
+              {
+                id: 'github-repo',
+                type: 'link',
+                label: hasStars ? (
+                  <>
+                    GitHub repo{' '}
+                    <span className="text-xs font-medium tabular-nums text-text-muted">
+                      {formatCount(stars)}
+                    </span>
+                  </>
+                ) : (
+                  'GitHub repo'
+                ),
+                icon: <GithubIcon size={18} />,
+                href: githubHref,
+                external: true,
+              },
+              {
+                id: 'connect-github',
+                type: 'link',
+                label: ctaLabel,
+                icon: <GithubIcon size={18} />,
+                href: ctaHref,
+                variant: 'primary',
+              },
+            ]}
+          />
         </div>
       </div>
     </header>

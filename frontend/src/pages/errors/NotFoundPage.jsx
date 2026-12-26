@@ -35,7 +35,7 @@ export function NotFoundPage() {
           </span>
         </div>
 
-        <div className="relative mx-auto flex min-h-[72vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center sm:px-6">
+        <div className="relative mx-auto flex min-h-[72vh] max-w-2xl flex-col items-center justify-center px-4 pt-24 pb-20 text-center sm:px-6">
           <FadeContent duration={400} blur={false}>
             <div className="mb-6 flex justify-center">
               <Logo variant="mark" height={56} decorative={false} />

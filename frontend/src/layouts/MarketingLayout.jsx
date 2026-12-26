@@ -2,7 +2,7 @@ import { PublicNavbar } from '../components/navbar/PublicNavbar';
 
 export function MarketingLayout({ children }) {
   return (
-    <div className="flex min-h-svh flex-col bg-bg">
+    <div className="flex min-h-svh flex-col overflow-x-hidden bg-bg">
       <PublicNavbar />
       <main className="flex-1">{children}</main>
       <footer className="landing-band border-t border-border/50 bg-bg-elevated/50">

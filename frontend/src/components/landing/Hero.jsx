@@ -174,8 +174,7 @@ function Hero() {
     <section
       ref={sectionRef}
       id="top"
-      className="relative isolate flex min-h-svh items-start overflow-hidden border-b border-border/50 bg-bg pb-12 sm:pb-16 lg:pb-20"
-      style={{ paddingTop: 'calc(var(--nav-h) + clamp(2.5rem, 4vw, 4.5rem))' }}
+      className="relative isolate flex items-start overflow-hidden border-b border-border/50 bg-bg pt-20 pb-12 sm:pb-16 md:min-h-svh md:pt-24 lg:pb-20"
       aria-labelledby="hero-heading"
     >
       <div className="pointer-events-none absolute inset-0 -z-10" style={dotGridStyle} aria-hidden="true" />
@@ -226,7 +225,7 @@ function Hero() {
         aria-hidden="true"
       />
 
-      <div className="container-wide relative z-10 w-full pb-6 sm:pb-8">
+      <div className="container-wide relative z-10 flex w-full max-w-md flex-col items-center justify-center px-4 pb-6 text-center sm:pb-8 md:max-w-7xl lg:items-stretch lg:text-left">
         <FadeContent
           className="hero-label-fade mb-5"
           delay={0}
@@ -246,14 +245,14 @@ function Hero() {
           </a>
         </FadeContent>
 
-        <div className="max-w-4xl">
+        <div className="w-full max-w-md md:max-w-2xl lg:max-w-4xl">
           <h1 id="hero-heading" className="sr-only">
             Know your code before you defend it
           </h1>
           <div aria-hidden="true">
             <BlurText
               text="Know your code before you defend it"
-              className="hero-heading text-left text-text"
+              className="hero-heading mx-auto justify-center text-center text-text lg:mx-0 lg:justify-start lg:text-left"
               animateBy="words"
               delay={90}
               trigger="load"
@@ -266,17 +265,17 @@ function Hero() {
 
         <div
           data-hero="cta"
-          className="mt-6 flex flex-col gap-6 lg:mt-11 lg:grid lg:w-full lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-x-12 lg:[grid-template-areas:'buttons_subhead']"
+          className="mt-6 flex w-full flex-col items-center gap-6 lg:mt-10 lg:grid lg:w-full lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-x-12 lg:[grid-template-areas:'buttons_subhead']"
         >
           <p
             data-hero="subhead"
-            className="hero-subhead text-left lg:justify-self-end lg:self-end lg:[grid-area:subhead]"
+            className="hero-subhead mx-auto max-w-md text-center lg:mx-0 lg:justify-self-end lg:self-end lg:text-left lg:[grid-area:subhead]"
           >
             Connect a GitHub repo to understand your code and prepare to explain it in
             interviews.
           </p>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:[grid-area:buttons]">
+          <div className="mx-auto mt-8 flex w-full max-w-[320px] flex-col items-center justify-center gap-3 lg:mx-0 lg:mt-0 lg:w-auto lg:max-w-none lg:flex-row lg:[grid-area:buttons]">
             <StarBorder
               as={Link}
               to="/login"
@@ -285,7 +284,7 @@ function Hero() {
               trailColor="var(--live-accent-light)"
               duration={5}
               thickness={1.5}
-              radius={12}
+              radius={10}
               stars={1}
               glow={0.45}
               hover="brighten"
@@ -294,14 +293,17 @@ function Hero() {
               backgroundColor="var(--live-accent-solid)"
               textColor="var(--live-accent-on-solid)"
               borderColor="var(--live-accent-light)"
-              className="h-12 rounded-xl text-base font-medium shadow-sm shadow-live-accent-ring/20"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg px-6 text-sm font-medium shadow-sm shadow-live-accent-ring/20 lg:w-auto"
             >
               <GithubIcon size={20} />
               Connect GitHub
             </StarBorder>
             <a
               href="#how-it-works"
-              className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-12 w-full sm:w-auto')}
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'lg' }),
+                'inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg px-6 text-sm font-medium lg:w-auto'
+              )}
             >
               See how it works
               <ArrowRight className="h-4 w-4" aria-hidden="true" />

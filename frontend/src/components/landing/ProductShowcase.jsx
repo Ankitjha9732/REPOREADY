@@ -82,7 +82,7 @@ function ShowcaseCard({ title, delay, className, action, children }) {
   );
 }
 
-function CodeWindow({ isMobile }) {
+function CodeWindow() {
   return (
     <div className="showcase-code" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
       {CODE_LINES.map((line, index) => (
@@ -101,7 +101,7 @@ function CodeWindow({ isMobile }) {
   );
 }
 
-function AnalysisCard({ isMobile }) {
+function AnalysisCard() {
   const [started, setStarted] = useState(false);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef(null);
@@ -154,24 +154,13 @@ function AnalysisCard({ isMobile }) {
       easing="cubic-bezier(0.16, 1, 0.3, 1)"
     >
       <div className="showcase-card-inner">
-        <div className="showcase-titlebar" aria-hidden="true" style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingBottom: '4px',
-          borderBottom: '1px solid color-mix(in srgb, var(--color-border) 80%, transparent)',
-          marginBottom: '8px',
-        }}>
+        <div className="showcase-titlebar" aria-hidden="true">
           Analysis
           <button
             type="button"
             onClick={handleCopy}
             aria-label={copied ? 'Copied analysis steps' : 'Copy analysis steps'}
             className="showcase-copy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-live-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg touch-target"
-            style={{
-              flexShrink: 0,
-              marginLeft: '8px',
-            }}
           >
             {copied ? (
               <Check className="h-3 w-3" aria-hidden="true" />
@@ -265,11 +254,11 @@ function TopicsCard() {
   );
 }
 
-export function ProductShowcase({ isMobile }) {
+export function ProductShowcase() {
   return (
     <figure
       id="example"
-      className={`showcase-panel mt-[42px] scroll-mt-24 ${isMobile ? 'max-w-full mx-auto' : ''}`}
+      className="showcase-panel mt-8 hidden scroll-mt-24 md:block"
       aria-label="Example of a RepoReady project analysis"
     >
       <span className="showcase-badge" aria-hidden="true">
@@ -280,9 +269,9 @@ export function ProductShowcase({ isMobile }) {
         delay={0}
         className="showcase-card--main"
       >
-        <CodeWindow isMobile={isMobile} />
+        <CodeWindow />
       </ShowcaseCard>
-      <AnalysisCard isMobile={isMobile} />
+      <AnalysisCard />
       <TopicsCard />
     </figure>
   );

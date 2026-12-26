@@ -50,7 +50,7 @@ function maxHeightForViewport() {
   return Math.max(CLOSED_SIZE, window.innerHeight - 24);
 }
 
-export function MorphMenu({ label = 'Mobile', items = [], triggerIcon, className }) {
+export function MorphMenu({ label = 'Mobile', items = [], triggerIcon, className, onOpenChange }) {
   const reduceMotion = useReducedMotion();
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const panelId = `morph-menu-${rawId}`;
@@ -103,6 +103,10 @@ export function MorphMenu({ label = 'Mobile', items = [], triggerIcon, className
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
   }, []);
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!isMobile && open) closeMenu('resize');
