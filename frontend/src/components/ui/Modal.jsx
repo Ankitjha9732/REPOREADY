@@ -105,7 +105,7 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative w-full rounded-2xl bg-bg-card border border-border shadow-elevated focus:outline-none animate-scale-in',
+          'relative max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-2xl border border-border bg-bg-card shadow-elevated focus:outline-none animate-scale-in',
           sizeClasses[size]
         )}
       >

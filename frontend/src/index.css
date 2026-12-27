@@ -4,6 +4,19 @@
 @import '@fontsource-variable/geist-mono/wght.css';
 @import 'tailwindcss';
 
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+}
+
+html[data-theme='light'] select {
+  color-scheme: light;
+}
+
 @theme {
   --font-display:
     'Bricolage Grotesque Variable', 'Geist Variable', ui-sans-serif, system-ui,

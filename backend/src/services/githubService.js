@@ -369,6 +369,29 @@ async function runWithConcurrency(tasks, concurrency) {
 export class GitHubService {
   // ─── Low-level API methods ─────────────────────────────────────────
 
+  static async getRepositoryDetails(accessToken, repoFullName) {
+    const response = await fetchWithRetry(
+      `https://api.github.com/repos/${repoFullName}`,
+      { headers: getAuthHeaders(accessToken) },
+      `Failed to fetch repository ${repoFullName}`
+    );
+    if (!response.ok) {
+      throw new Error(`Failed to fetch repository ${repoFullName}: ${response.statusText}`);
+    }
+    const repo = await response.json();
+    const commitSha = repo.default_branch
+      ? await this.getBranchSha(accessToken, repo.full_name, repo.default_branch)
+      : '';
+    return {
+      githubRepoId: Number(repo.id),
+      fullName: repo.full_name,
+      owner: typeof repo.owner?.login === 'string' ? repo.owner.login : '',
+      name: repo.name,
+      defaultBranch: repo.default_branch,
+      commitSha,
+    };
+  }
+
   static async getRepository(accessToken, repoId) {
     const response = await fetchWithRetry(
       `https://api.github.com/repositories/${repoId}`,
@@ -381,7 +404,25 @@ export class GitHubService {
     }
 
     const repo = await response.json();
-    return { fullName: repo.full_name, name: repo.name };
+    return {
+      fullName: repo.full_name,
+      name: repo.name,
+      defaultBranch: repo.default_branch,
+      commitSha: repo.default_branch
+        ? await this.getBranchSha(accessToken, repo.full_name, repo.default_branch)
+        : '',
+    };
+  }
+
+  static async getBranchSha(accessToken, repoFullName, branch) {
+    const response = await fetchWithRetry(
+      `https://api.github.com/repos/${repoFullName}/branches/${encodeURIComponent(branch)}`,
+      { headers: getAuthHeaders(accessToken) },
+      `Failed to fetch branch ${branch} for ${repoFullName}`
+    );
+    if (!response.ok) return '';
+    const data = await response.json();
+    return typeof data?.commit?.sha === 'string' ? data.commit.sha : '';
   }
 
   static async getRepositories(accessToken) {

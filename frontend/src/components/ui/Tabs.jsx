@@ -30,6 +30,21 @@ export function Tabs({ tabs, value, onChange, className, variant = 'line', fullW
       <div
         className={cn('flex gap-1 max-xl:overflow-x-auto max-xl:overscroll-x-contain', variantStyles[variant], fullWidth && 'w-full', className)}
         role="tablist"
+        onKeyDown={(event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+          const enabledTabs = tabs.filter((tab) => !tab.disabled);
+          if (!enabledTabs.length) return;
+          event.preventDefault();
+          const currentIndex = enabledTabs.findIndex((tab) => tab.value === value);
+          let nextIndex = currentIndex;
+          if (event.key === 'Home') nextIndex = 0;
+          else if (event.key === 'End') nextIndex = enabledTabs.length - 1;
+          else if (event.key === 'ArrowRight') nextIndex = (Math.max(currentIndex, 0) + 1) % enabledTabs.length;
+          else nextIndex = currentIndex <= 0 ? enabledTabs.length - 1 : currentIndex - 1;
+          const next = enabledTabs[nextIndex];
+          onChange?.(next.value);
+          document.getElementById(`tab-${next.value}`)?.focus();
+        }}
       >
         {tabs.map((tab) => (
           <button

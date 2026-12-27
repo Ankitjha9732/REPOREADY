@@ -12,6 +12,10 @@ import {
   acquireAnalysisLock,
   releaseAnalysisLock,
 } from '../utils/analysisLock.js';
+import {
+  ANALYSIS_VERSION,
+  claimAndRunJob,
+} from '../services/analysisWorker.js';
 
 const STALE_PROCESSING_MS = 15 * 60 * 1000;
 
@@ -237,179 +241,184 @@ const analyzeRepositoryInternal = async (req, res, next) => {
       }
     }
 
-    if (isConnected && repository._id) {
-      const existingProcessing = await ProjectAnalysis.findOne({
-        repositoryId: repository._id,
-        analysisStatus: 'processing',
-      }).sort({ createdAt: -1 });
-
-      if (existingProcessing && isStaleProcessing(existingProcessing)) {
-        try {
-          await ProjectAnalysis.updateOne(
-            { _id: existingProcessing._id },
-            { $set: { analysisStatus: 'failed' } }
-          );
-        } catch (err) {
-          console.error(
-            `[analyzeRepository] Failed to mark stale analysis as failed (${err?.name || 'Error'})`
-          );
-        }
-      }
+    if (!isConnected) {
+      return res.status(503).json({
+        error: 'MongoDB connection is required to start analysis',
+        code: 'DATABASE_UNAVAILABLE',
+      });
     }
 
-    let analysisId = null;
-    let analysisCreatedAt = new Date();
-
+    let commitSha = '';
+    let githubRepoId = null;
+    let repositoryOwner = '';
     if (isConnected) {
       try {
-        const analysis = new ProjectAnalysis({
-          userId: toUserId(user),
+        const details = await GitHubService.getRepositoryDetails(accessToken, repository.fullName);
+        commitSha = details.commitSha || '';
+        githubRepoId = details.githubRepoId;
+        repositoryOwner = details.owner;
+        repository.name = details.name || repository.name;
+      } catch (detailsError) {
+        console.error('[analyzeRepository] Failed to resolve repository commit:', {
+          repository: repository.fullName,
+          code: detailsError?.status || detailsError?.code || 'UNKNOWN',
+        });
+        throw detailsError;
+      }
+    }
+    if (!commitSha) {
+      return res.status(503).json({
+        error: 'Could not determine the current repository commit. Try again shortly.',
+        code: 'REPOSITORY_VERSION_UNAVAILABLE',
+      });
+    }
+
+    const jobFilter = {
+      userId: toUserId(user),
+      repositoryId: repository._id,
+      commitSha,
+      analysisVersion: ANALYSIS_VERSION,
+    };
+
+    const completed = commitSha
+      ? await ProjectAnalysis.findOne({ ...jobFilter, analysisStatus: 'completed' })
+      : await ProjectAnalysis.findOne({
           repositoryId: repository._id,
-          technologies: [],
-          dependencies: [],
-          architecture: '',
-          dataFlows: [],
-          knowledgeMap: {},
-          risks: [],
-          knowledgeGaps: [],
-          aiReport: null,
-          analysisStatus: 'processing',
-        });
-        await analysis.save();
-        analysisId = analysis._id.toString();
-        analysisCreatedAt = analysis.createdAt;
-      } catch (dbWriteError) {
-        console.error('[analyzeRepository] Failed to create analysis record:', dbWriteError);
-      }
-    }
+          analysisStatus: 'completed',
+          analysisVersion: ANALYSIS_VERSION,
+        }).sort({ completedAt: -1, createdAt: -1 });
 
-    try {
-      const result = await AnalysisService.analyzeRepository(
-        accessToken,
-        repository.fullName
-      );
-
-      // Extract AI report fields that the frontend needs directly
-      const aiReport = result.aiReport;
-
-      // Build technologies: prefer AI techStack (more accurate), fall back to local detection
-      const aiTechStack = aiReport?.techStack;
-      const technologies = aiTechStack && aiTechStack.length > 0
-        ? aiTechStack
-        : result.technologies.map((t) => t.name);
-
-      // Build dependencies with version info
-      const dependencies = result.dependencies.map((d) =>
-        d.version ? `${d.name}@${d.version}` : d.name
-      );
-
-      const responseData = {
-        id: analysisId ?? `temp-${Date.now()}`,
-        repositoryId: repository._id.toString(),
-        repositoryName: repository.name,
-        repositoryFullName: repository.fullName,
-        technologies,
-        dependencies,
-        architecture: result.architecture.description,
-        dataFlows: result.dataFlows.map(
-          (f) => `${f.from} → ${f.to}: ${f.description}`
-        ),
-        knowledgeMap: result.knowledgeMap,
-        risks: result.risks,
-        knowledgeGaps: result.knowledgeGaps,
-        importantFiles: result.importantFiles,
-        attackPoints: result.attackPoints,
-        readinessScore: result.readinessScore,
-        aiReport: result.aiReport,
+    if (completed && commitSha && completed.commitSha === commitSha) {
+      return res.status(200).json({
+        id: completed._id,
+        repositoryId: repository._id,
+        status: 'completed',
         analysisStatus: 'completed',
-        metadata: result.metadata,
-        createdAt: analysisCreatedAt,
-        updatedAt: new Date(),
-      };
-
-      if (isConnected && analysisId) {
-        try {
-          await ProjectAnalysis.findByIdAndUpdate(analysisId, {
-            technologies,
-            dependencies,
-            architecture: result.architecture.description,
-            dataFlows: result.dataFlows.map(
-              (f) => `${f.from} → ${f.to}: ${f.description}`
-            ),
-            knowledgeMap: result.knowledgeMap,
-            risks: result.risks,
-            knowledgeGaps: result.knowledgeGaps,
-            aiReport: result.aiReport ?? null,
-            analysisStatus: 'completed',
-            updatedAt: new Date(),
-          });
-        } catch (dbSaveError) {
-          console.error('[analyzeRepository] Failed to save completed analysis:', dbSaveError);
-        }
-      }
-
-      res.json(responseData);
-    } catch (analysisError) {
-      const err = analysisError;
-      console.error('[analyzeRepository] Analysis failed:', {
-        repo: repository.fullName,
-        error: err.message,
-        stack: err.stack,
-      });
-
-      if (isConnected && analysisId) {
-        try {
-          await ProjectAnalysis.findByIdAndUpdate(analysisId, {
-            analysisStatus: 'failed',
-            updatedAt: new Date(),
-          });
-        } catch {
-          // ignore secondary failure
-        }
-      }
-
-      // Classify the error and return meaningful response with reset time for rate limits
-      const msg = err.message || '';
-
-      if (msg.includes('Bad credentials') || err.status === 401) {
-        return res.status(401).json({
-          error: 'GitHub authentication expired. Please log out and log in again.',
-          code: 'GITHUB_AUTH_EXPIRED',
-        });
-      }
-
-      if (err.status === 403 || err.status === 429 || msg.includes('rate limit') || msg.includes('Rate limit')) {
-        const resetTime = err.rateLimitReset
-          ? new Date(err.rateLimitReset * 1000).toLocaleTimeString()
-          : null;
-        return res.status(429).json({
-          error: resetTime
-            ? `GitHub API rate limit exceeded. Try again after ${resetTime}.`
-            : 'GitHub API rate limit exceeded. Please wait a few minutes and try again.',
-          code: 'GITHUB_RATE_LIMITED',
-          rateLimitReset: err.rateLimitReset || null,
-        });
-      }
-
-      if (msg.includes('Not Found') || err.status === 404 || msg.includes('404')) {
-        return res.status(404).json({
-          error: 'Repository not found or no longer accessible.',
-          code: 'REPO_NOT_FOUND',
-        });
-      }
-
-      if (msg.includes(' All ') && msg.includes('AI providers')) {
-        return res.status(503).json({
-          error: 'AI analysis service is temporarily unavailable. Please try again later.',
-          code: 'AI_PROVIDER_UNAVAILABLE',
-        });
-      }
-
-      return res.status(500).json({
-        error: 'Analysis failed. Please try again later.',
-        code: 'ANALYSIS_FAILED',
+        cached: true,
+        analysis: completed,
       });
     }
+
+    const existing = await ProjectAnalysis.findOne({
+      ...jobFilter,
+      analysisStatus: { $in: ['queued', 'processing', 'retryable'] },
+    }).sort({ createdAt: -1 });
+
+    if (existing) {
+      const status = existing.analysisStatus;
+      if (
+        status === 'queued' ||
+        status === 'retryable' ||
+        (status === 'processing' &&
+          existing.leaseUntil &&
+          existing.leaseUntil.getTime() > Date.now())
+      ) {
+        if (status === 'retryable') {
+          await ProjectAnalysis.updateOne(
+            { _id: existing._id, analysisStatus: 'retryable' },
+            {
+              $set: {
+                analysisStatus: 'queued',
+                workerId: '',
+                leaseUntil: null,
+                'progress.currentStage': 'queued',
+                'progress.percent': 5,
+                'progress.stages': { queued: 'completed' },
+                error: { code: '', message: '' },
+              },
+              $inc: { generation: 1 },
+            }
+          );
+        }
+        setImmediate(() => { void claimAndRunJob(existing._id); });
+        return res.status(202).json({
+          id: existing._id,
+          repositoryId: repository._id,
+          status: 'processing',
+          analysisStatus: 'processing',
+          progress: existing.progress,
+          cached: false,
+          message: 'Analysis is queued or already in progress.',
+        });
+      }
+
+      await ProjectAnalysis.updateOne(
+        { _id: existing._id, analysisStatus: 'processing' },
+        {
+          $set: {
+            analysisStatus: 'retryable',
+            'progress.currentStage': 'failed',
+            leaseUntil: null,
+            error: {
+              code: 'ANALYSIS_INTERRUPTED',
+              message: 'The previous worker did not renew its job lease.',
+            },
+          },
+        }
+      );
+    }
+
+    let analysis;
+    try {
+      analysis = await ProjectAnalysis.findOneAndUpdate(
+        jobFilter,
+        {
+          $setOnInsert: {
+            githubRepoId,
+            repositoryOwner,
+            repositoryName: repository.name,
+            repositoryFullName: repository.fullName,
+            githubRepoId: latestAnalysis.githubRepoId,
+            repositoryOwner: latestAnalysis.repositoryOwner,
+            commitSha: latestAnalysis.commitSha,
+            analyzedCommitSha: latestAnalysis.commitSha,
+            currentCommitSha,
+            analysisVersion: latestAnalysis.analysisVersion,
+            commitSha,
+            analysisVersion: ANALYSIS_VERSION,
+            analysisStatus: 'queued',
+            progress: {
+              currentStage: 'queued',
+              percent: 5,
+              stages: { queued: 'completed' },
+            },
+            startedAt: null,
+            completedAt: null,
+            workerId: '',
+            leaseUntil: null,
+            generation: 1,
+            error: { code: '', message: '' },
+          },
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    } catch (createError) {
+      if (createError?.code === 11000) {
+        analysis = await ProjectAnalysis.findOne(jobFilter);
+      } else {
+        throw createError;
+      }
+    }
+
+    if (!analysis) {
+      return res.status(503).json({
+        error: 'Unable to create analysis job',
+        code: 'DATABASE_UNAVAILABLE',
+      });
+    }
+
+    setImmediate(() => { void claimAndRunJob(analysis._id); });
+
+    return res.status(202).json({
+      id: analysis._id,
+      repositoryId: repository._id,
+      status: 'processing',
+      analysisStatus: 'processing',
+      progress: analysis.progress,
+      commitSha,
+      analysisVersion: ANALYSIS_VERSION,
+      cached: false,
+    });
   } catch (error) {
     const err = error;
     console.error('[analyzeRepository] Unexpected error:', {
@@ -474,13 +483,42 @@ export const getAnalysis = async (req, res, next) => {
       return res.json({ status: 'not_analyzed', analysis: null });
     }
 
+    let currentCommitSha = '';
+    try {
+      const accessToken = String(user.accessToken || '');
+      if (accessToken) {
+        const details = await GitHubService.getRepositoryDetails(accessToken, repository.fullName);
+        currentCommitSha = details.commitSha || '';
+      }
+    } catch (detailsError) {
+      console.error('[getAnalysis] Failed to verify repository commit:', {
+        repository: repository.fullName,
+        code: detailsError?.status || detailsError?.code || 'UNKNOWN',
+      });
+    }
+
+    if (
+      latestAnalysis.analysisStatus === 'completed' &&
+      currentCommitSha &&
+      latestAnalysis.commitSha &&
+      latestAnalysis.commitSha !== currentCommitSha
+    ) {
+      return res.json({
+        status: 'stale',
+        analysis: null,
+        analyzedCommitSha: latestAnalysis.commitSha,
+        currentCommitSha,
+        message: 'The repository has changed since this analysis was completed.',
+      });
+    }
+
     let analysisStatus = latestAnalysis.analysisStatus;
     if (isStaleProcessing(latestAnalysis)) {
-      analysisStatus = 'failed';
+      analysisStatus = 'retryable';
       try {
         await ProjectAnalysis.updateOne(
           { _id: latestAnalysis._id },
-          { $set: { analysisStatus: 'failed' } }
+          { $set: { analysisStatus: 'retryable', 'progress.currentStage': 'failed', 'error.code': 'ANALYSIS_INTERRUPTED', 'error.message': 'The previous job did not finish.' } }
         );
       } catch (err) {
         console.error(
@@ -494,6 +532,7 @@ export const getAnalysis = async (req, res, next) => {
       repositoryId: repository._id,
       repositoryName: repository.name,
       repositoryFullName: repository.fullName,
+      projectOverview: latestAnalysis.projectOverview,
       technologies: latestAnalysis.technologies,
       dependencies: latestAnalysis.dependencies,
       architecture: latestAnalysis.architecture,
@@ -501,9 +540,19 @@ export const getAnalysis = async (req, res, next) => {
       knowledgeMap: latestAnalysis.knowledgeMap,
       risks: latestAnalysis.risks,
       knowledgeGaps: latestAnalysis.knowledgeGaps,
+      importantFiles: latestAnalysis.importantFiles,
       attackPoints: latestAnalysis.attackPoints,
+      apiEndpoints: latestAnalysis.apiEndpoints,
+      databaseModels: latestAnalysis.databaseModels,
+      preparationPlan: latestAnalysis.preparationPlan,
+      interviewQuestions: latestAnalysis.interviewQuestions,
       readinessScore: latestAnalysis.readinessScore,
+      readinessExplanation: latestAnalysis.readinessExplanation,
       aiReport: latestAnalysis.aiReport ?? undefined,
+      progress: latestAnalysis.progress,
+      error: latestAnalysis.error,
+      startedAt: latestAnalysis.startedAt,
+      completedAt: latestAnalysis.completedAt,
       analysisStatus,
       status: analysisStatus,
       createdAt: latestAnalysis.createdAt,

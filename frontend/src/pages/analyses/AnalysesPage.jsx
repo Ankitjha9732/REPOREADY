@@ -62,7 +62,8 @@ function AnalysisCard({ project }) {
   const { repository, analysis } = project;
   const status = analysis?.analysisStatus ?? 'pending';
   const isComplete = status === 'completed';
-  const readiness = analysis?.readinessScore ?? analysis?.aiReport?.readinessScore ?? 0;
+  const rawReadiness = analysis?.readinessScore ?? analysis?.aiReport?.readinessScore;
+  const readiness = rawReadiness == null ? null : Math.min(100, Math.max(0, Number(rawReadiness)));
 
   const formattedDate = new Date(
     analysis?.updatedAt ?? repository.updatedAt

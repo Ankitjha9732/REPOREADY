@@ -14,6 +14,7 @@ export class AIService {
   constructor() {
     this.providers = [];
     this.providerErrors = new Map();
+    this.providerCooldownUntil = new Map();
 
     const openaiKey = env.OPENAI_API_KEY;
     const geminiKey = env.GEMINI_API_KEY;
@@ -59,6 +60,11 @@ export class AIService {
     let lastError = null;
 
     for (const provider of this.providers) {
+      const cooldownUntil = this.providerCooldownUntil.get(provider.name) || 0;
+      if (Date.now() < cooldownUntil) {
+        this.providerErrors.set(provider.name, 'Provider cooling down');
+        continue;
+      }
       if (!provider.isAvailable()) {
         this.providerErrors.set(provider.name, 'Provider not available - API key may be missing');
         continue;
@@ -82,6 +88,22 @@ export class AIService {
         lastError = error;
         // Track the error for debugging
         this.providerErrors.set(provider.name, `${error.code}: ${error.message}`);
+        if (error.code === 'RATE_LIMIT') {
+          this.providerCooldownUntil.set(provider.name, Date.now() + 5 * 60 * 1000);
+        } else if (error.code === 'AUTH_ERROR') {
+          this.providerCooldownUntil.set(provider.name, Date.now() + 30 * 60 * 1000);
+        } else if (error.code === 'PROVIDER_ERROR' || error.code === 'TIMEOUT') {
+          this.providerCooldownUntil.set(provider.name, Date.now() + 60 * 1000);
+        }
+
+        // Authentication failures are provider-specific: cool down this provider
+        // and continue with the next configured provider.
+        if (error.code === 'AUTH_ERROR') {
+          console.warn(
+            `[AIService.tryProviderWithFailover] ${error.providerName} authentication failed. Trying next provider...`
+          );
+          continue;
+        }
 
         // If not retryable, stop trying and throw
         if (!isRetryableError(error)) {
@@ -109,18 +131,32 @@ export class AIService {
     );
   }
 
-  async generateInterviewQuestions(technologies, architecture, category, count) {
+  async generateInterviewQuestions(technologies, architecture, category, count, context = {}) {
     if (!this.isAvailable()) {
       return [];
     }
 
-    const prompt = `You are a technical interviewer. Generate ${count} project-specific interview questions for a project with these technologies: ${technologies.join(', ')}. Architecture: ${architecture}. Category: ${category}.
+    const prompt = `You are a technical interviewer. Generate ${count} project-specific interview questions.
+
+Repository: ${context.repositoryFullName || 'unknown'}
+Overview: ${context.overview || 'No overview available'}
+Technologies: ${technologies.join(', ') || 'None detected'}
+Architecture: ${architecture || 'No architecture summary available'}
+Important files: ${(context.importantFiles || []).slice(0, 30).map((file) => typeof file === 'string' ? file : file.path).filter(Boolean).join(', ') || 'None'}
+API endpoints: ${(context.apiEndpoints || []).slice(0, 30).map((api) => `${api.method || ''} ${api.endpoint || ''}`).filter((api) => api.trim()).join(', ') || 'None'}
+Knowledge gaps: ${(context.knowledgeGaps || []).slice(0, 20).join(', ') || 'None'}
+Attack points: ${(context.attackPoints || []).slice(0, 20).join(', ') || 'None'}
+Category: ${category}.
 
 Return a JSON array where each item has:
 - "question": the interview question
 - "category": the category (same as input)
 - "difficulty": a number 1-5
 - "context": brief context about why this question is relevant
+- "whyAsked": why an interviewer would ask it
+- "expectedAnswerPoints": concrete answer points
+- "relevantFiles": actual repository file paths
+- "followUp": one useful follow-up question
 
 Return ONLY the JSON array, no other text.`;
 
@@ -259,7 +295,7 @@ Return a single JSON object with EXACTLY this shape. Every string field must con
   "importantComponents": [{"name": "ActualComponentName", "role": "what it does based on code", "file": "path/to/file"}],
   "featureExplanations": [{"feature": "actual feature name", "explanation": "how it works, referencing actual code patterns"}],
   "knowledgeGaps": ["Based on the actual tech stack, what should the candidate study?"],
-  "interviewQuestions": [{"question": "Question about THIS specific codebase, referencing actual files/components/functions", "category": "frontend|backend|system-design|testing|devops|general", "difficulty": 1, "context": "why this matters for this project"}],
+  "interviewQuestions": [{"question": "Question about THIS specific codebase, referencing actual files/components/functions", "category": "frontend|backend|system-design|testing|devops|general", "difficulty": 1, "context": "why this matters for this project", "whyAsked": "what the interviewer is probing", "expectedAnswerPoints": ["specific point"], "relevantFiles": ["actual/path"], "followUp": "specific follow-up"}],
   "followUps": ["Follow-up topics based on actual code patterns in this repo"],
   "preparationPlan": {
     "mustKnow": [{"topic": "topic relevant to THIS project's stack", "reason": "why it matters for this codebase", "priority": "high", "category": "category"}],

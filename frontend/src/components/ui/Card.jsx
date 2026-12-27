@@ -84,7 +84,7 @@ export function Card({
   return (
     <SpotlightCard
       {...spotlightDefaults}
-      className={cn('rounded-3xl! max-md:rounded-xl!', cardVariants({ variant, padding, hover }), className)}
+      className={cn('rounded-2xl! max-md:rounded-xl!', cardVariants({ variant, padding, hover }), className)}
       style={{
         '--spotlight-card-surface': surface.surface,
         '--spotlight-card-border': 'var(--color-border)',

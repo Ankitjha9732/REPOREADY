@@ -132,6 +132,7 @@ export function RepositoryListPage() {
     const active = option.key === sortKey && option.dir === sortDir;
     return {
       label: option.label,
+      selected: active,
       icon: active ? (
         <Check className="h-4 w-4 text-brand-400" />
       ) : (
@@ -263,7 +264,7 @@ export function RepositoryListPage() {
               <select
                 value={languageFilter}
                 onChange={(e) => setLanguageFilter(e.target.value)}
-                className="h-8 max-lg:h-11 max-md:min-w-0 max-md:flex-1 rounded-lg border border-border bg-bg-elevated px-2.5 text-xs max-xl:text-base font-medium text-text transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="h-11 min-w-[8.5rem] cursor-pointer rounded-lg border border-border bg-bg-elevated px-3 text-sm font-medium text-text transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 max-md:min-w-0 max-md:flex-1"
                 aria-label="Filter by language"
               >
                 <option value="all">All languages</option>

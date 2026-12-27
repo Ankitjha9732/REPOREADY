@@ -50,6 +50,14 @@ function QuestionCard({ question, answer, onAnswerChange, onSubmit, evaluating, 
   const CategoryIcon = categoryIconMap[question.category] ?? BookOpen;
   const difficulty = Number(question.difficulty);
   const context = typeof question.context === 'string' ? question.context.trim() : '';
+  const whyAsked = typeof question.whyAsked === 'string' ? question.whyAsked.trim() : '';
+  const followUp = typeof question.followUp === 'string' ? question.followUp.trim() : '';
+  const answerPoints = Array.isArray(question.expectedAnswerPoints)
+    ? question.expectedAnswerPoints.filter((point) => typeof point === 'string' && point.trim())
+    : [];
+  const relevantFiles = Array.isArray(question.relevantFiles)
+    ? question.relevantFiles.filter((file) => typeof file === 'string' && file.trim())
+    : [];
 
   return (
     <Card variant="elevated" className="animate-fade-in">
@@ -67,10 +75,39 @@ function QuestionCard({ question, answer, onAnswerChange, onSubmit, evaluating, 
         <div className="space-y-2">
           <h2 className="text-xl font-semibold text-truncate truncate text-text line-clamp-1 max-md:whitespace-normal max-md:line-clamp-none" style={{ fontSize: 'clamp(1.25rem, 5.5vw, 1.75rem)', lineHeight: '1.25' }}>{question.question}</h2>
           {context && (
-            <p className="text-sm text-text-muted">
-              <Lightbulb className="mr-2 h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" />
-              {context}
-            </p>
+            <div className="flex items-start gap-2 text-sm text-text-muted">
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" />
+              <p className="min-w-0 break-words">{context}</p>
+            </div>
+          )}
+          {(whyAsked || answerPoints.length > 0 || relevantFiles.length > 0 || followUp) && (
+            <div className="rounded-lg border border-border bg-bg-elevated/50 p-3">
+              {whyAsked && <p className="body-sm text-text-muted">{whyAsked}</p>}
+              {answerPoints.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {answerPoints.map((point, index) => (
+                    <li key={index} className="body-sm flex gap-2 text-text-muted">
+                      <span aria-hidden="true">•</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {relevantFiles.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {relevantFiles.map((file) => (
+                    <code key={file} className="max-w-full break-all rounded bg-bg-hover px-1.5 py-0.5 font-mono text-[11px] text-text-muted">
+                      {file}
+                    </code>
+                  ))}
+                </div>
+              )}
+              {followUp && (
+                <p className="body-sm mt-2 border-t border-border pt-2 text-text-subtle">
+                  Follow-up: {followUp}
+                </p>
+              )}
+            </div>
           )}
         </div>
 
@@ -460,7 +497,9 @@ export function InterviewPage() {
             <p className="text-sm font-medium text-text">
               {isComplete ? 'All questions answered' : `Question ${interview.currentIndex + 1} of ${total}`}
             </p>
-            <p className="body-sm text-text-subtle">Project overview</p>
+            <p className="body-sm text-text-subtle">
+              {categoryLabel(currentQuestion?.category)}
+            </p>
           </div>
         </div>
         <div className="text-right">

@@ -33,6 +33,7 @@ import { cn } from '../../utils/cn';
 const asArray = (value) => (Array.isArray(value) ? value : []);
 const asText = (value) => (typeof value === 'string' ? value.trim() : '');
 const hasContent = (text) => Boolean(text) && !/^no\s+.*\s+detected/i.test(text);
+const PROGRESS_POLL_TIMEOUT_MS = 10 * 60 * 1000;
 
 function techFrom(value) {
   if (typeof value === 'string') {
@@ -124,6 +125,10 @@ function QuestionCard({ question }) {
   const [open, setOpen] = useState(false);
   const text = asText(question.question);
   const context = asText(question.context);
+  const whyAsked = asText(question.whyAsked);
+  const followUp = asText(question.followUp);
+  const answerPoints = asArray(question.expectedAnswerPoints).map(asText).filter(Boolean);
+  const relevantFiles = asArray(question.relevantFiles).map(asText).filter(Boolean);
   const difficulty = Number(question.difficulty);
   const category = asText(question.category);
 
@@ -149,9 +154,53 @@ function QuestionCard({ question }) {
           aria-hidden="true"
         />
       </button>
-      {open && context && (
+      {open && (context || whyAsked || answerPoints.length || relevantFiles.length || followUp) && (
         <div className="border-t border-border bg-bg-elevated/50 p-4">
-          <p className="body-sm text-text-subtle">{context}</p>
+          <div className="space-y-3">
+            {context && (
+              <div>
+                <p className="caption text-text-subtle">Context</p>
+                <p className="body-sm mt-1 text-text-muted">{context}</p>
+              </div>
+            )}
+            {whyAsked && (
+              <div>
+                <p className="caption text-text-subtle">Why it is asked</p>
+                <p className="body-sm mt-1 text-text-muted">{whyAsked}</p>
+              </div>
+            )}
+            {answerPoints.length > 0 && (
+              <div>
+                <p className="caption text-text-subtle">Expected answer points</p>
+                <ul className="mt-1 space-y-1">
+                  {answerPoints.map((point, index) => (
+                    <li key={index} className="body-sm flex gap-2 text-text-muted">
+                      <span aria-hidden="true">•</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {relevantFiles.length > 0 && (
+              <div>
+                <p className="caption text-text-subtle">Relevant files</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {relevantFiles.map((file) => (
+                    <code key={file} className="max-w-full break-all rounded bg-bg-hover px-1.5 py-0.5 font-mono text-[11px] text-text-muted">
+                      {file}
+                    </code>
+                  ))}
+                </div>
+              </div>
+            )}
+            {followUp && (
+              <div>
+                <p className="caption text-text-subtle">Follow-up</p>
+                <p className="body-sm mt-1 text-text-muted">{followUp}</p>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </Card>
@@ -165,17 +214,24 @@ export function ProjectXRayPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notAnalyzed, setNotAnalyzed] = useState(false);
+  const [stale, setStale] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     setError(null);
     setNotAnalyzed(false);
+    setStale(false);
     try {
       const response = await api.get(`/api/repositories/${id}/analysis`);
       const payload = response.data;
       const nextAnalysis = payload?.analysis ?? payload;
       const status = payload?.status ?? payload?.analysisStatus;
+      if (status === 'stale') {
+        setAnalysis(null);
+        setStale(true);
+        return;
+      }
       if (!nextAnalysis || status === 'not_analyzed') {
         setAnalysis(null);
         setNotAnalyzed(true);
@@ -213,6 +269,45 @@ export function ProjectXRayPage() {
     void load();
   }, [load]);
 
+  const progressStatus = asText(analysis?.analysisStatus);
+  useEffect(() => {
+    if (!['processing', 'pending'].includes(progressStatus)) return;
+    let cancelled = false;
+    let timer = null;
+    const startedAt = Date.now();
+    let delay = 3000;
+
+    const poll = async () => {
+      if (cancelled || Date.now() - startedAt >= PROGRESS_POLL_TIMEOUT_MS) return;
+      try {
+        const response = await api.get(`/api/repositories/${id}/analysis`);
+        if (cancelled) return;
+        const payload = response.data;
+        const nextAnalysis = payload?.analysis ?? payload;
+        const status = payload?.status ?? payload?.analysisStatus;
+        if (nextAnalysis && status !== 'not_analyzed') setAnalysis(nextAnalysis);
+        if (status === 'stale') {
+          setAnalysis(null);
+          setStale(true);
+        }
+        if (status === 'completed' || status === 'failed' || status === 'retryable' || status === 'stale') return;
+      } catch {
+        // Keep the current X-Ray result visible if a progress refresh fails.
+      }
+      if (cancelled || Date.now() - startedAt >= PROGRESS_POLL_TIMEOUT_MS) return;
+      timer = window.setTimeout(() => {
+        delay = Math.min(Math.round(delay * 1.5), 10000);
+        void poll();
+      }, delay);
+    };
+
+    timer = window.setTimeout(() => void poll(), delay);
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [progressStatus, id]);
+
   if (loading) {
     return <PageLoader label="Loading Project X-Ray…" />;
   }
@@ -228,6 +323,26 @@ export function ProjectXRayPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to repositories
           </Button>
+        }
+      />
+    );
+  }
+
+  if (stale) {
+    return (
+      <EmptyState
+        icon={GitBranch}
+        title="Repository changed"
+        description="The repository has a newer commit. Run a fresh analysis to replace this X-Ray."
+        action={
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button onClick={() => navigate(`/repository/${id}/analyze`)}>
+              Analyze latest commit
+            </Button>
+            <Button variant="outline" onClick={() => navigate('/repositories')}>
+              Back to repositories
+            </Button>
+          </div>
         }
       />
     );
@@ -267,10 +382,11 @@ export function ProjectXRayPage() {
           ? 'warning'
           : 'neutral';
 
-  const readinessValue = Number(analysis.readinessScore ?? aiReport.readinessScore ?? 0);
+  const rawReadiness = analysis.readinessScore ?? aiReport.readinessScore;
+  const readinessValue = rawReadiness == null ? null : Number(rawReadiness);
   const readinessScore = Number.isFinite(readinessValue)
     ? Math.min(100, Math.max(0, readinessValue))
-    : 0;
+    : null;
 
   const architectureText =
     typeof analysis.architecture === 'string'
@@ -701,7 +817,8 @@ export function ProjectXRayPage() {
                 <p className="caption text-text-subtle">Interview readiness</p>
                 <h2 className="heading-4 mt-1 text-text">Project understanding score</h2>
                 <p className="body mt-1 max-w-md text-text-muted">
-                  Derived from the repository structure, detected stack, and generated analysis.
+                  {asText(analysis.readinessExplanation) ||
+                    'Derived from repository-specific evidence for structure, configuration, testing, and implementation quality.'}
                 </p>
               </div>
               <div className="flex items-center gap-5">
@@ -724,7 +841,11 @@ export function ProjectXRayPage() {
                       stroke="currentColor"
                       strokeWidth="6"
                       strokeDasharray={264}
-                      strokeDashoffset={264 * (1 - readinessScore / 100)}
+                      strokeDashoffset={
+                        readinessScore == null
+                          ? 264
+                          : 264 * (1 - readinessScore / 100)
+                      }
                       strokeLinecap="round"
                       fill="none"
                       style={{ transition: 'stroke-dashoffset 1s ease-out' }}
@@ -732,19 +853,33 @@ export function ProjectXRayPage() {
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
                     <span className="heading-4 font-mono tabular-nums text-text">
-                      <CountUp to={readinessScore} duration={1} suffix="%" />
+                      {readinessScore == null ? (
+                        <span className="text-sm text-text-subtle">
+                          {status === 'processing' ? 'Calculating' : 'Unavailable'}
+                        </span>
+                      ) : (
+                        <CountUp to={readinessScore} duration={1} suffix="%" />
+                      )}
                     </span>
                   </div>
                 </div>
                 <div className="hidden sm:block">
-                  <Progress
-                    value={readinessScore}
-                    size="sm"
-                    tone="brand"
-                    className="w-32"
-                    label="Readiness"
-                  />
-                  <p className="body-sm mt-2 text-text-subtle">Out of 100</p>
+                  {readinessScore == null ? (
+                    <p className="body-sm text-text-subtle">
+                      {status === 'processing' ? 'Score calculating…' : 'Score unavailable'}
+                    </p>
+                  ) : (
+                    <>
+                      <Progress
+                        value={readinessScore}
+                        size="sm"
+                        tone="brand"
+                        className="w-32"
+                        label="Readiness"
+                      />
+                      <p className="body-sm mt-2 text-text-subtle">Out of 100</p>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

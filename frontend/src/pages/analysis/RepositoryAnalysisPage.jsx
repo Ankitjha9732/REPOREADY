@@ -252,13 +252,13 @@ export function RepositoryAnalysisPage() {
         if (
           nextAnalysis &&
           status !== 'not_analyzed' &&
-          (status === 'completed' || status === 'failed')
+          (status === 'completed' || status === 'failed' || status === 'retryable')
         ) {
           poll.active = false;
           setAlreadyRunning(false);
           setLoading(false);
           setAnalysis(nextAnalysis);
-          if (status === 'failed') {
+          if (status === 'failed' || status === 'retryable') {
             setError('The analysis failed. Please try again.');
             setErrorInfo({ code: 'ANALYSIS_FAILED' });
           }
@@ -303,6 +303,12 @@ export function RepositoryAnalysisPage() {
     setErrorInfo(null);
     try {
       const response = await requestAnalysis(id);
+      const status = response.data?.status ?? response.data?.analysisStatus;
+      if (response.status === 202 || status === 'processing' || status === 'pending') {
+        setAlreadyRunning(true);
+        startPolling(id);
+        return;
+      }
       setAnalysis(response.data);
       setLoading(false);
     } catch (err) {
@@ -464,7 +470,8 @@ export function RepositoryAnalysisPage() {
 
   const repoName = analysis.repositoryName || 'Unknown repository';
   const repoFullName = analysis.repositoryFullName || 'unknown/repo';
-  const readiness = analysis.readinessScore ?? analysis.aiReport?.readinessScore ?? 0;
+  const rawReadiness = analysis.readinessScore ?? analysis.aiReport?.readinessScore;
+  const readiness = rawReadiness == null ? null : Math.min(100, Math.max(0, Number(rawReadiness)));
   const technologies = analysis.technologies ?? [];
   const dependencies = analysis.dependencies ?? [];
   const dataFlows = analysis.dataFlows ?? [];
@@ -502,16 +509,28 @@ export function RepositoryAnalysisPage() {
             </span>
           </div>
           <p className="heading-3 mt-3 font-mono tabular-nums text-text">
-            <CountUp to={readiness} duration={1.1} suffix="%" />
+            {readiness == null ? (
+              <span className="text-sm font-normal text-text-subtle">Unavailable</span>
+            ) : (
+              <CountUp to={readiness} duration={1.1} suffix="%" />
+            )}
           </p>
-          <Progress
-            value={readiness}
-            size="sm"
-            tone={readiness >= 80 ? 'success' : 'brand'}
-            className="mt-2"
-            label="Readiness score"
-          />
-          <p className="body-sm mt-2 text-text-subtle">Interview readiness score</p>
+          {readiness == null ? (
+            <p className="body-sm mt-2 text-text-subtle">
+              {status === 'processing' ? 'Calculating from project evidence…' : 'Not generated for this analysis'}
+            </p>
+          ) : (
+            <>
+              <Progress
+                value={readiness}
+                size="sm"
+                tone={readiness >= 80 ? 'success' : 'brand'}
+                className="mt-2"
+                label="Readiness score"
+              />
+              <p className="body-sm mt-2 text-text-subtle">Interview readiness score</p>
+            </>
+          )}
         </Card>
         <MetricCard
           label="Technologies"

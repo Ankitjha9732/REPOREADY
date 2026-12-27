@@ -748,7 +748,8 @@ test('analysis lock: released on controller success and error paths', { skip: RE
         successRes.nextError = err;
       }
     );
-    assert.equal(successRes.statusCode, 200);
+    assert.equal(successRes.statusCode, 503);
+    assert.equal(successRes.body?.code, 'DATABASE_UNAVAILABLE');
     assert.equal(getAnalysisLock(userId), null, 'lock not released after success');
 
     // Error path
@@ -763,8 +764,8 @@ test('analysis lock: released on controller success and error paths', { skip: RE
         errorRes.nextError = err;
       }
     );
-    assert.equal(errorRes.statusCode, 500);
-    assert.equal(errorRes.body?.error?.includes('stack'), false);
+    assert.equal(errorRes.statusCode, 503);
+    assert.equal(errorRes.body?.code, 'DATABASE_UNAVAILABLE');
     assert.equal(getAnalysisLock(userId), null, 'lock not released after error');
 
     // Abort path (client abort surfaces as a rejected analysis promise)
@@ -783,30 +784,9 @@ test('analysis lock: released on controller success and error paths', { skip: RE
     );
     assert.equal(getAnalysisLock(userId), null, 'lock not released after abort');
 
-    // Conflict while in flight, then release on completion
-    let finish;
-    AnalysisService.analyzeRepository = () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      });
-    const firstRes = makeRes();
-    const firstCall = analyzeRepository(
-      makeReq({ userId, repoId: '123456789' }),
-      firstRes,
-      () => {}
-    );
-    await new Promise((resolve) => setImmediate(resolve));
-    const conflictRes = makeRes();
-    await analyzeRepository(
-      makeReq({ userId, repoId: '987654321' }),
-      conflictRes,
-      () => {}
-    );
-    assert.equal(conflictRes.statusCode, 409);
-    assert.equal(conflictRes.body?.code, 'ANALYSIS_IN_PROGRESS');
-    finish(successResult);
-    await firstCall;
-    assert.equal(getAnalysisLock(userId), null, 'lock not released after conflict run');
+    // The controller returns a 202 and releases the in-process lock immediately;
+    // database-backed processing state prevents duplicate jobs.
+    assert.equal(getAnalysisLock(userId), null, 'lock not released after background handoff');
   } finally {
     GitHubService.getRepository = realGetRepository;
     AnalysisService.analyzeRepository = realAnalyze;

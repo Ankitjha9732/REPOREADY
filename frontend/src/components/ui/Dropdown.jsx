@@ -41,10 +41,10 @@ export function Dropdown({ trigger, items, align = 'start', offset = 4, header, 
 
     const menu = contentRef.current;
     const rect = element.getBoundingClientRect();
-    const menuWidth = menu?.offsetWidth || 256;
-    const menuHeight = menu?.offsetHeight || 0;
     const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    const menuWidth = menu?.offsetWidth || Math.min(256, viewportWidth - (VIEWPORT_MARGIN * 2));
+    const menuHeight = Math.min(menu?.offsetHeight || 0, viewportHeight - (VIEWPORT_MARGIN * 2));
 
     let left = rect.left;
     if (align === 'center') left = rect.left + rect.width / 2 - menuWidth / 2;
@@ -259,13 +259,14 @@ export function Dropdown({ trigger, items, align = 'start', offset = 4, header, 
               animate={menuTransition.animate}
               exit={menuTransition.exit}
               className={cn(
-                'fixed z-50 flex w-[256px] min-w-[220px] max-w-[280px] flex-col gap-1 rounded-xl border border-border/60 bg-surface-elevated p-2 shadow-elevated backdrop-blur-sm',
+                'fixed z-[70] flex w-[256px] min-w-[220px] max-w-[calc(100vw-16px)] flex-col gap-1 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface-elevated p-2 shadow-elevated backdrop-blur-sm',
                 'supports-[backdrop-filter]:bg-surface-elevated/95',
                 className
               )}
               style={{
                 top: coords.top,
                 left: coords.left,
+                maxHeight: `calc(100vh - ${VIEWPORT_MARGIN * 2}px)`,
                 visibility: positioned ? 'visible' : 'hidden',
                 transformOrigin: align === 'start' ? 'top left' : 'top right',
               }}
@@ -288,6 +289,9 @@ export function Dropdown({ trigger, items, align = 'start', offset = 4, header, 
                   'transition-[background-color,border-color,box-shadow,color] duration-200',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500',
                   'disabled:pointer-events-none disabled:opacity-50',
+                  item.selected
+                    ? 'border-border/60 bg-accent-soft text-accent-text'
+                    : '',
                   item.danger
                     ? 'bg-danger-500/10 text-danger-400 hover:border-danger-500/30 hover:bg-danger-500/20 hover:text-danger-300 focus-visible:border-danger-500/30 focus-visible:bg-danger-500/20 focus-visible:text-danger-300'
                     : 'text-text hover:border-border/50 hover:bg-bg-hover hover:shadow-card focus-visible:border-border/50 focus-visible:bg-bg-hover focus-visible:shadow-card'

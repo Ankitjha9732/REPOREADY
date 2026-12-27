@@ -19,6 +19,8 @@ import { apiLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { releaseAllAnalysisLocks } from './utils/analysisLock.js';
 import { formatSafeError } from './utils/safeErrorLog.js';
+import { recoverQueuedJobs } from './services/analysisWorker.js';
+import ProjectAnalysis from './models/ProjectAnalysis.js';
 
 // Connect to MongoDB (the server still boots if the database is unavailable
 // so that health endpoints and OAuth can respond during development).
@@ -26,6 +28,7 @@ const MONGO_RETRY_MS = 5000;
 let mongoRetryTimer = null;
 let mongoConnecting = false;
 let lastMongoError = null;
+let workerRecoveryTimer = null;
 
 function hasExplicitDatabaseName(uri) {
   const qIdx = uri.indexOf('?');
@@ -58,6 +61,14 @@ async function connectMongo() {
     await mongoose.connect(env.MONGODB_URI, connectOptions);
     lastMongoError = null;
     console.log(`Connected to MongoDB (db=${mongoose.connection.name})`);
+    await ProjectAnalysis.createIndexes();
+    void recoverQueuedJobs();
+    if (!workerRecoveryTimer) {
+      workerRecoveryTimer = setInterval(() => {
+        void recoverQueuedJobs();
+      }, 30000);
+      workerRecoveryTimer.unref?.();
+    }
   } catch (err) {
     lastMongoError = err;
     console.error(
@@ -184,6 +195,10 @@ function shutdown(signal) {
   if (mongoRetryTimer) {
     clearTimeout(mongoRetryTimer);
     mongoRetryTimer = null;
+  }
+  if (workerRecoveryTimer) {
+    clearInterval(workerRecoveryTimer);
+    workerRecoveryTimer = null;
   }
 
   releaseAllAnalysisLocks();

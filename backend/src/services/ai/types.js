@@ -35,7 +35,7 @@ export function isRetryableError(error) {
  */
 export function classifyError(status, body, provider) {
   if (status === 401 || status === 403) {
-    return new AIError(`${provider} auth failed (${status})`, 'AUTH_ERROR', provider, true);
+    return new AIError(`${provider} auth failed (${status})`, 'AUTH_ERROR', provider, false);
   }
   if (status === 429) {
     return new AIError(`${provider} rate limited (${status})`, 'RATE_LIMIT', provider, true);

@@ -29,6 +29,10 @@ export const interviewQuestionsSchema = z
         category: z.string().max(60).optional(),
         difficulty: z.coerce.number().min(1).max(5).optional(),
         context: z.string().max(2000).optional(),
+        whyAsked: z.string().max(2000).optional(),
+        expectedAnswerPoints: z.array(z.string().max(1000)).max(20).optional(),
+        relevantFiles: z.array(z.string().max(500)).max(30).optional(),
+        followUp: z.string().max(1000).optional(),
       })
     )
   )
@@ -79,6 +83,10 @@ const questionSchema = allowUnknown(
     category: z.string().max(60).optional(),
     difficulty: z.coerce.number().min(1).max(5).optional(),
     context: z.string().max(2000).optional(),
+    whyAsked: z.string().max(2000).optional(),
+    expectedAnswerPoints: z.array(z.string().max(1000)).max(20).optional(),
+    relevantFiles: z.array(z.string().max(500)).max(30).optional(),
+    followUp: z.string().max(1000).optional(),
   })
 );
 
@@ -87,6 +95,17 @@ export const analysisReportSchema = allowUnknown(
     overview: z.string().max(5000).optional(),
     problemStatement: z.string().max(5000).optional(),
     techStack: z.array(z.string().max(100)).max(200).optional(),
+    dependencies: z.array(
+      z.union([
+        z.string().max(200),
+        z.object({
+          name: z.string().max(200),
+          version: z.string().max(100).optional(),
+          type: z.enum(['production', 'development']).optional(),
+          category: z.string().max(100).optional(),
+        }),
+      ])
+    ).max(500).optional(),
     structure: z.string().max(10000).optional(),
     importantFiles: z.array(importantFileSchema).max(200).optional(),
     applicationFlow: z.string().max(20000).optional(),

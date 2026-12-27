@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -26,7 +25,6 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const { user, logout } = useAuth();
   const reduceMotion = useReducedMotion();
-  const [logoVariant, setLogoVariant] = useState('wordmark');
 
   const handleLogout = async () => {
     await logout();

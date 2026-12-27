@@ -65,9 +65,11 @@ const IMPORTANT_CONFIGS = {
 };
 
 export class AnalysisService {
-  static async analyzeRepository(accessToken, repoFullName) {
+  static async analyzeRepository(accessToken, repoFullName, onProgress) {
+    const progress = typeof onProgress === 'function' ? onProgress : () => {};
     const { importantFiles, allFilePaths, filesAnalyzed, filesSkipped } =
       await GitHubService.getFilteredTree(accessToken, repoFullName);
+    progress('fetching', 25, { fetching: 'completed', analyzing: 'processing' });
 
     const contentsToFetch = this.prioritizeFiles(allFilePaths, importantFiles);
 
@@ -76,12 +78,18 @@ export class AnalysisService {
       repoFullName,
       contentsToFetch
     );
+    progress('analyzing', 45, { fetching: 'completed', analyzing: 'processing' });
 
     const { getAIService } = await import('./ai/aiService.js');
     const aiService = getAIService();
 
     let aiReport = null;
     try {
+      progress('generating_interview', 65, {
+        fetching: 'completed',
+        analyzing: 'completed',
+        generating_interview: 'processing',
+      });
       aiReport = await aiService.generateAnalysis(repoFullName, allFilePaths, fileContents);
     } catch (aiErr) {
       console.warn('[AnalysisService] AI analysis failed, using local analysis:', aiErr);
@@ -89,6 +97,12 @@ export class AnalysisService {
 
     if (aiReport) {
       const result = this.buildResultFromAI(allFilePaths, fileContents, aiReport);
+      progress('calculating_score', 85, {
+        fetching: 'completed',
+        analyzing: 'completed',
+        generating_interview: 'completed',
+        calculating_score: 'processing',
+      });
       return {
         ...result,
         metadata: {
@@ -109,6 +123,12 @@ export class AnalysisService {
     const important = this.identifyImportantFiles(allFilePaths);
     const attackPoints = this.generateAttackPoints(technologies, architecture, dependencies);
     const readinessScore = this.calculateReadinessScore(allFilePaths, fileContents, technologies, dependencies, architecture);
+    progress('calculating_score', 85, {
+      fetching: 'completed',
+      analyzing: 'completed',
+      generating_interview: aiReport ? 'completed' : 'empty',
+      calculating_score: 'processing',
+    });
 
     return {
       technologies,
@@ -181,8 +201,12 @@ export class AnalysisService {
     // AI techStack takes priority; local fills in anything AI missed
     const technologies = this.mergeTechnologies(localTechs, aiReport.techStack);
 
-    // MERGE dependencies: prefer local (parsed from package.json) with AI supplement
-    const dependencies = localDeps.length > 0 ? localDeps : localDeps;
+    // MERGE dependencies: combine normalized local declarations with AI names.
+    const aiDependencies =
+      Array.isArray(aiReport.dependencies)
+        ? aiReport.dependencies
+        : [];
+    const dependencies = this.mergeDependencies(localDeps, aiDependencies);
 
     const knowledgeGaps = aiReport.knowledgeGaps && aiReport.knowledgeGaps.length > 0
       ? aiReport.knowledgeGaps
@@ -216,6 +240,51 @@ export class AnalysisService {
       readinessScore,
       aiReport,
     };
+  }
+
+  static mergeDependencies(localDependencies, aiDependencies) {
+    const merged = new Map();
+
+    for (const dependency of Array.isArray(localDependencies) ? localDependencies : []) {
+      if (!dependency || typeof dependency !== 'object') continue;
+      const name = String(dependency.name || '').trim().toLowerCase().replace(/^['"]|['"]$/g, '');
+      if (!name) continue;
+      merged.set(name, {
+        name,
+        version: dependency.version ? String(dependency.version) : '',
+        type: dependency.type || 'production',
+        category: dependency.category || 'unknown',
+      });
+    }
+
+    for (const dependency of Array.isArray(aiDependencies) ? aiDependencies : []) {
+      let name = '';
+      let version = '';
+      let type = 'production';
+      let category = 'ai';
+
+      if (typeof dependency === 'string') {
+        name = dependency.trim();
+      } else if (dependency && typeof dependency === 'object') {
+        name = String(dependency.name || '').trim();
+        version = dependency.version ? String(dependency.version) : '';
+        type = dependency.type || 'production';
+        category = dependency.category || 'ai';
+      }
+
+      name = name.toLowerCase().replace(/^['"]|['"]$/g, '');
+      if (!name) continue;
+
+      const existing = merged.get(name);
+      if (existing) {
+        if (!existing.version && version) existing.version = version;
+        if (existing.type === 'production' && type === 'development') existing.type = 'production';
+      } else {
+        merged.set(name, { name, version, type, category });
+      }
+    }
+
+    return Array.from(merged.values()).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /**

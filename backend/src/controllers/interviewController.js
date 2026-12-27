@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import ProjectAnalysis from '../models/ProjectAnalysis.js';
 import { getAIService } from '../services/ai/aiService.js';
 import { requireOwnedRepository } from '../utils/ownership.js';
+import { GitHubService } from '../services/githubService.js';
 
 const QUESTION_BANK = {
   'project-overview': [
@@ -175,8 +176,47 @@ export const getQuestions = async (req, res, next) => {
       return res.status(400).json({ error: 'Repository must be analyzed first' });
     }
 
+    try {
+      const details = await GitHubService.getRepositoryDetails(
+        String(req.user.accessToken || ''),
+        repository.fullName
+      );
+      if (
+        details.commitSha &&
+        analysis.commitSha &&
+        details.commitSha !== analysis.commitSha
+      ) {
+        return res.status(409).json({
+          error: 'The repository has changed. Run a fresh analysis first.',
+          code: 'ANALYSIS_STALE',
+        });
+      }
+    } catch (detailsError) {
+      console.error('[getQuestions] Failed to verify repository commit:', {
+        repository: repository.fullName,
+        code: detailsError?.status || detailsError?.code || 'UNKNOWN',
+      });
+    }
+
     const category = req.body.category || 'project-overview';
     const count = Math.min(Number(req.body.count) || 5, 15);
+
+    const cached = Array.isArray(analysis.interviewQuestions)
+      ? analysis.interviewQuestions
+      : Array.isArray(analysis.aiReport?.interviewQuestions)
+        ? analysis.aiReport.interviewQuestions
+        : [];
+    if (cached.length > 0) {
+      const filtered = cached.filter((question) =>
+        category === 'project-overview' ||
+        String(question.category || '').toLowerCase().includes(category)
+      );
+      const selected = (filtered.length > 0 ? filtered : cached).slice(0, count).map((question) => ({
+        ...question,
+        context: question.context || question.whyAsked || `Repository: ${repository.fullName}`,
+      }));
+      return res.json({ questions: selected, cached: true });
+    }
 
     const ai = getAIService();
     let questions;
@@ -186,21 +226,64 @@ export const getQuestions = async (req, res, next) => {
         analysis.technologies,
         analysis.architecture,
         category,
-        count
+        count,
+        {
+          repositoryFullName: repository.fullName,
+          overview: analysis.projectOverview || analysis.aiReport?.overview,
+          importantFiles: analysis.importantFiles,
+          apiEndpoints: analysis.apiEndpoints,
+          knowledgeGaps: analysis.knowledgeGaps,
+          attackPoints: analysis.attackPoints,
+        }
       );
       if (aiQuestions.length > 0) {
         questions = aiQuestions;
       } else {
-        questions = selectQuestions(category, count);
+        return res.status(503).json({
+          error: 'Interview questions could not be generated from repository context.',
+          code: 'AI_PROVIDER_UNAVAILABLE',
+          questions: [],
+        });
       }
     } else {
-      questions = selectQuestions(category, count);
+      return res.status(503).json({
+        error: 'No AI provider is configured for interview question generation.',
+        code: 'AI_PROVIDER_UNAVAILABLE',
+        questions: [],
+      });
     }
 
     const enriched = questions.map((q) => ({
       ...q,
       context: q.context || `Repository: ${repository.fullName} | Technologies: ${analysis.technologies.join(', ')}`,
     }));
+
+    const aiGenerated = ai?.isAvailable() && questions.some((question) =>
+      typeof question?.question === 'string' && question.question.trim()
+    );
+    if (aiGenerated) {
+      const seen = new Set();
+      const merged = [...enriched, ...cached].filter((question) => {
+        const key = String(question.question || '').trim().toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      await ProjectAnalysis.updateOne(
+        { _id: analysis._id },
+        {
+          $set: {
+            interviewQuestions: merged,
+            aiReport: {
+              ...(analysis.aiReport && typeof analysis.aiReport === 'object'
+                ? analysis.aiReport
+                : {}),
+              interviewQuestions: merged,
+            },
+          },
+        }
+      );
+    }
 
     res.json({ questions: enriched });
   } catch (error) {

@@ -46,6 +46,11 @@ export function Tooltip({ content, children, position = 'top', delay = 200, clas
       left = rect.right + gap;
     }
 
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    left = Math.min(Math.max(8, left), viewportWidth - 8);
+    top = Math.min(Math.max(8, top), viewportHeight - 8);
+
     setCoords({ top, left });
   }, [position]);
 
@@ -130,7 +135,7 @@ export function Tooltip({ content, children, position = 'top', delay = 200, clas
           role="tooltip"
           style={{ top: coords.top, left: coords.left, ...positionStyles[position] }}
           className={cn(
-            'pointer-events-none fixed z-50 whitespace-nowrap rounded-lg border border-border bg-bg-card px-3 py-1.5 text-xs font-medium text-text shadow-elevated animate-fade-in',
+            'pointer-events-none fixed z-[80] max-w-[min(20rem,calc(100vw-16px))] whitespace-normal break-words rounded-lg border border-border bg-bg-card px-3 py-1.5 text-xs font-medium text-text shadow-elevated animate-fade-in',
             className
           )}
         >
