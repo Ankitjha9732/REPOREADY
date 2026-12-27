@@ -19,7 +19,6 @@ router.post(
   validateParams(objectIdParamSchema),
   validateBody(interviewQuestionsBodySchema),
   aiLimiter,
-  aiQuota,
   getQuestions
 );
 router.post(

@@ -33,15 +33,18 @@ export function isRetryableError(error) {
  *  Per the failover spec, 401/403/429/5xx are all retryable (trigger failover
  *  to the next provider). 4xx other than 401/403/429 are treated as terminal.
  */
-export function classifyError(status, body, provider) {
+export function classifyError(status, _body, provider) {
   if (status === 401 || status === 403) {
     return new AIError(`${provider} auth failed (${status})`, 'AUTH_ERROR', provider, false);
   }
   if (status === 429) {
     return new AIError(`${provider} rate limited (${status})`, 'RATE_LIMIT', provider, true);
   }
+  if (status === 408) {
+    return new AIError(`${provider} request timed out (${status})`, 'TIMEOUT', provider, true);
+  }
   if (status >= 500) {
     return new AIError(`${provider} server error (${status})`, 'PROVIDER_ERROR', provider, true);
   }
-  return new AIError(`${provider} error (${status}): ${body}`, 'PROVIDER_ERROR', provider, true);
+  return new AIError(`${provider} rejected the request (${status})`, 'CONFIG_ERROR', provider, false);
 }

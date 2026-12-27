@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -45,6 +45,29 @@ const categoryIconMap = {
 const clampScore = (value) => Math.min(100, Math.max(0, Number(value) || 0));
 const categoryLabel = (value) =>
   typeof value === 'string' && value ? value.replace(/-/g, ' ') : 'general';
+const QUESTION_GENERATION_RETRIES = 6;
+
+function getRequestError(error) {
+  const response = error?.response;
+  const data = response?.data;
+  const status = response?.status;
+
+  return {
+    message:
+      (typeof data?.error === 'string' && data.error) ||
+      'Unable to start interview defense. Check your connection and try again.',
+    code: typeof data?.code === 'string' ? data.code : '',
+    retryable:
+      typeof data?.retryable === 'boolean'
+        ? data.retryable
+        : !status || status >= 500,
+  };
+}
+
+function waitForRetry(seconds) {
+  const delaySeconds = Number.isFinite(seconds) ? Math.min(Math.max(seconds, 1), 5) : 2;
+  return new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
+}
 
 function QuestionCard({ question, answer, onAnswerChange, onSubmit, evaluating, error }) {
   const CategoryIcon = categoryIconMap[question.category] ?? BookOpen;
@@ -293,8 +316,10 @@ function ResultsView({ interview, onRestart, onBack }) {
 export function InterviewPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const loadInFlight = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [generationMessage, setGenerationMessage] = useState('Starting interview defense…');
   const [interview, setInterview] = useState(null);
   const [answer, setAnswer] = useState('');
   const [evaluating, setEvaluating] = useState(false);
@@ -303,20 +328,71 @@ export function InterviewPage() {
   const [isComplete, setIsComplete] = useState(false);
 
   const load = useCallback(async () => {
-    if (!id) return;
+    if (!id || loadInFlight.current) return;
+    loadInFlight.current = true;
     setLoading(true);
     setError(null);
+    setGenerationMessage('Checking repository analysis…');
     try {
       const res = await api.get(`/api/repositories/${id}/analysis`);
       const analysis = unwrapAnalysisPayload(res.data);
       if (!analysis || analysis.analysisStatus !== 'completed') {
-        setError('Repository must be analyzed before starting interview defense.');
+        setError({
+          message: ['queued', 'processing', 'pending'].includes(analysis?.analysisStatus)
+            ? 'Repository analysis is still in progress.'
+            : 'Analyze this repository before starting interview defense.',
+          code: ['queued', 'processing', 'pending'].includes(analysis?.analysisStatus)
+            ? 'ANALYSIS_IN_PROGRESS'
+            : 'ANALYSIS_REQUIRED',
+          retryable: ['queued', 'processing', 'pending'].includes(analysis?.analysisStatus),
+        });
         return;
       }
-      const qRes = await api.post(`/api/interview/${id}/questions`, {
-        category: 'project-overview',
-        count: 10,
-      });
+
+      let qRes;
+      for (let attempt = 0; attempt <= QUESTION_GENERATION_RETRIES; attempt += 1) {
+        setGenerationMessage(
+          attempt === 0 ? 'Loading cached interview questions…' : 'Generating interview questions…'
+        );
+        qRes = await api.post(`/api/interview/${id}/questions`, {
+          category: 'project-overview',
+          count: 10,
+        });
+
+        if (Array.isArray(qRes.data?.questions) && qRes.data.questions.length > 0) break;
+
+        const code = qRes.data?.code;
+        if (
+          qRes.status !== 202 ||
+          !qRes.data?.retryable ||
+          !['ANALYSIS_IN_PROGRESS', 'INTERVIEW_QUESTIONS_GENERATING'].includes(code)
+        ) {
+          const apiError = new Error(qRes.data?.error || 'No interview questions are available.');
+          apiError.response = qRes;
+          throw apiError;
+        }
+
+        if (attempt === QUESTION_GENERATION_RETRIES) {
+          const pendingError = new Error(qRes.data.error);
+          pendingError.response = {
+            status: 503,
+            data: {
+              error: qRes.data.error,
+              code,
+              retryable: true,
+            },
+          };
+          throw pendingError;
+        }
+
+        setGenerationMessage(
+          code === 'ANALYSIS_IN_PROGRESS'
+            ? 'Waiting for repository analysis to finish…'
+            : 'Another request is generating questions…'
+        );
+        await waitForRetry(Number(qRes.headers?.['retry-after']));
+      }
+
       setInterview({
         questions: qRes.data.questions ?? [],
         currentIndex: 0,
@@ -328,9 +404,10 @@ export function InterviewPage() {
       setCurrentEvaluation(null);
       setEvaluationError(null);
       setIsComplete(false);
-    } catch {
-      setError('Unable to start interview defense. Try again later.');
+    } catch (requestError) {
+      setError(getRequestError(requestError));
     } finally {
+      loadInFlight.current = false;
       setLoading(false);
     }
   }, [id]);
@@ -400,19 +477,26 @@ export function InterviewPage() {
     setIsComplete(false);
   };
 
-  if (loading) return <PageLoader label="Starting interview defense…" />;
+  if (loading) return <PageLoader label={generationMessage} />;
 
   if (error) {
     return (
       <ErrorState
         title="Unable to start interview"
-        message={error}
-        onRetry={() => void load()}
+        message={error.message}
+        onRetry={error.retryable ? () => void load() : undefined}
         action={
-          <Button variant="outline" onClick={goBack}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to X-Ray
-          </Button>
+          <div className="flex flex-col items-center gap-3">
+            {error.code && (
+              <p className="text-xs text-text-subtle" role="status">
+                Error code: {error.code}
+              </p>
+            )}
+            <Button variant="outline" onClick={goBack}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to X-Ray
+            </Button>
+          </div>
         }
       />
     );

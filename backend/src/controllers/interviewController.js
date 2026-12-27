@@ -1,8 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
+import { consumeAiQuota } from '../middleware/aiQuota.js';
 import ProjectAnalysis from '../models/ProjectAnalysis.js';
 import { getAIService } from '../services/ai/aiService.js';
+import { interviewQuestionSchema, interviewQuestionsSchema } from '../services/ai/schemas.js';
+import { AIError } from '../services/ai/types.js';
+import { AppError } from '../utils/AppError.js';
 import { requireOwnedRepository } from '../utils/ownership.js';
 import { GitHubService } from '../services/githubService.js';
+
+const QUESTION_GENERATION_LEASE_MS = 2 * 60 * 1000;
 
 const QUESTION_BANK = {
   'project-overview': [
@@ -149,15 +156,161 @@ function generateFollowUp(category) {
   return options[Math.floor(Math.random() * options.length)] ?? null;
 }
 
+function getCachedQuestions(analysis) {
+  const cached = [
+    ...(Array.isArray(analysis.interviewQuestions) ? analysis.interviewQuestions : []),
+    ...(Array.isArray(analysis.aiReport?.interviewQuestions)
+      ? analysis.aiReport.interviewQuestions
+      : []),
+  ];
+  const seen = new Set();
+  const questions = [];
+
+  for (const item of cached) {
+    const parsed = interviewQuestionSchema.safeParse(item);
+    if (!parsed.success) continue;
+
+    const key = parsed.data.question.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    questions.push(parsed.data);
+  }
+
+  return questions;
+}
+
+function selectCachedQuestions(questions, category, count, repositoryFullName) {
+  const filtered = category === 'project-overview'
+    ? questions
+    : questions.filter((question) =>
+        String(question.category || '').toLowerCase().includes(category.toLowerCase())
+      );
+  const selected = (filtered.length > 0 ? filtered : questions).slice(0, count);
+
+  return selected.map((question) => ({
+    ...question,
+    context: question.context || question.whyAsked || `Repository: ${repositoryFullName}`,
+  }));
+}
+
+function hasRepositoryContext(analysis) {
+  return Boolean(
+    analysis.projectOverview ||
+      analysis.aiReport?.overview ||
+      analysis.architecture ||
+      analysis.technologies?.length ||
+      analysis.importantFiles?.length ||
+      analysis.apiEndpoints?.length ||
+      analysis.databaseModels?.length ||
+      analysis.knowledgeGaps?.length ||
+      analysis.attackPoints?.length
+  );
+}
+
+function sendQuestionsGenerationPending(res) {
+  res.set('Retry-After', '2');
+  return res.status(202).json({
+    error: 'Interview questions are being generated. Please wait a moment.',
+    code: 'INTERVIEW_QUESTIONS_GENERATING',
+    retryable: true,
+  });
+}
+
+function sendProviderError(res, error) {
+  if (error.code === 'RATE_LIMIT') {
+    res.set('Retry-After', '300');
+    return res.status(503).json({
+      error: 'AI providers are temporarily rate-limited. Please try again shortly.',
+      code: 'AI_PROVIDER_RATE_LIMITED',
+      retryable: true,
+    });
+  }
+
+  if (error.code === 'INVALID_RESPONSE') {
+    return res.status(502).json({
+      error: 'AI providers returned invalid interview questions. Please retry.',
+      code: 'AI_RESPONSE_INVALID',
+      retryable: true,
+    });
+  }
+
+  if (error.code === 'NO_PROVIDER') {
+    return res.status(503).json({
+      error: 'Interview question generation is not configured on the server.',
+      code: 'AI_PROVIDER_NOT_CONFIGURED',
+      retryable: false,
+    });
+  }
+
+  if (error.code === 'AUTH_ERROR' || error.code === 'CONFIG_ERROR') {
+    return res.status(503).json({
+      error: 'AI provider configuration needs attention.',
+      code: 'AI_PROVIDER_CONFIGURATION_ERROR',
+      retryable: false,
+    });
+  }
+
+  if (
+    error.code === 'PROVIDER_UNAVAILABLE' ||
+    error.code === 'PROVIDER_ERROR' ||
+    error.code === 'TIMEOUT'
+  ) {
+    res.set('Retry-After', '10');
+    return res.status(503).json({
+      error: 'AI providers are temporarily unavailable. Please try again shortly.',
+      code: 'AI_PROVIDER_UNAVAILABLE',
+      retryable: true,
+    });
+  }
+
+  return null;
+}
+
+function isTransientDatabaseError(error) {
+  return [
+    'MongoNetworkError',
+    'MongoNetworkTimeoutError',
+    'MongoServerSelectionError',
+  ].includes(error?.name);
+}
+
+async function releaseQuestionGenerationLease(analysisId, leaseId) {
+  try {
+    await ProjectAnalysis.updateOne(
+      {
+        _id: analysisId,
+        'interviewQuestionsGeneration.leaseId': leaseId,
+      },
+      {
+        $set: {
+          'interviewQuestionsGeneration.leaseId': '',
+          'interviewQuestionsGeneration.leaseUntil': null,
+        },
+      }
+    );
+  } catch (error) {
+    console.error('[getQuestions] Failed to release generation lease:', {
+      name: error?.name || 'Error',
+      code: error?.code || 'UNKNOWN',
+    });
+  }
+}
+
 export const getQuestions = async (req, res, next) => {
+  let generationLeaseId = '';
+  let analysisId = null;
+
   try {
     if (!req.user) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const isConnected = mongoose.connection.readyState === 1;
-    if (!isConnected) {
-      return res.status(503).json({ error: 'Database connection required' });
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        error: 'Interview data is temporarily unavailable.',
+        code: 'DATABASE_UNAVAILABLE',
+        retryable: true,
+      });
     }
 
     const user = req.user;
@@ -166,127 +319,302 @@ export const getQuestions = async (req, res, next) => {
     }
 
     const { repository } = await requireOwnedRepository(user, req.params.id);
-
     const analysis = await ProjectAnalysis.findOne({
       repositoryId: repository._id,
-      analysisStatus: 'completed',
-    }).sort({ createdAt: -1 });
+    })
+      .sort({ createdAt: -1 })
+      .lean();
 
     if (!analysis) {
-      return res.status(400).json({ error: 'Repository must be analyzed first' });
-    }
-
-    try {
-      const details = await GitHubService.getRepositoryDetails(
-        String(req.user.accessToken || ''),
-        repository.fullName
-      );
-      if (
-        details.commitSha &&
-        analysis.commitSha &&
-        details.commitSha !== analysis.commitSha
-      ) {
-        return res.status(409).json({
-          error: 'The repository has changed. Run a fresh analysis first.',
-          code: 'ANALYSIS_STALE',
-        });
-      }
-    } catch (detailsError) {
-      console.error('[getQuestions] Failed to verify repository commit:', {
-        repository: repository.fullName,
-        code: detailsError?.status || detailsError?.code || 'UNKNOWN',
+      return res.status(409).json({
+        error: 'Analyze this repository before starting interview defense.',
+        code: 'ANALYSIS_REQUIRED',
+        retryable: false,
       });
     }
 
-    const category = req.body.category || 'project-overview';
-    const count = Math.min(Number(req.body.count) || 5, 15);
+    if (analysis.analysisStatus !== 'completed') {
+      if (['pending', 'queued', 'processing'].includes(analysis.analysisStatus)) {
+        return res.status(202).json({
+          error: 'Repository analysis is still in progress.',
+          code: 'ANALYSIS_IN_PROGRESS',
+          retryable: true,
+          progress: analysis.progress,
+        });
+      }
 
-    const cached = Array.isArray(analysis.interviewQuestions)
-      ? analysis.interviewQuestions
-      : Array.isArray(analysis.aiReport?.interviewQuestions)
-        ? analysis.aiReport.interviewQuestions
-        : [];
+      return res.status(409).json({
+        error: 'The latest repository analysis did not complete. Retry the analysis before starting interview defense.',
+        code: 'ANALYSIS_NOT_COMPLETED',
+        retryable: false,
+      });
+    }
+
+    if (user.accessToken) {
+      try {
+        const details = await GitHubService.getRepositoryDetails(
+          String(user.accessToken),
+          repository.fullName
+        );
+        if (
+          details.commitSha &&
+          analysis.commitSha &&
+          details.commitSha !== analysis.commitSha
+        ) {
+          return res.status(409).json({
+            error: 'The repository has changed. Run a fresh analysis first.',
+            code: 'ANALYSIS_STALE',
+            retryable: false,
+          });
+        }
+      } catch (detailsError) {
+        console.error('[getQuestions] Failed to verify repository commit:', {
+          code: detailsError?.status || detailsError?.code || 'UNKNOWN',
+        });
+      }
+    }
+
+    const category = String(req.body?.category || 'project-overview').trim().toLowerCase();
+    const count = Math.min(Math.max(Number(req.body?.count) || 5, 1), 15);
+    const cached = getCachedQuestions(analysis);
     if (cached.length > 0) {
-      const filtered = cached.filter((question) =>
-        category === 'project-overview' ||
-        String(question.category || '').toLowerCase().includes(category)
-      );
-      const selected = (filtered.length > 0 ? filtered : cached).slice(0, count).map((question) => ({
-        ...question,
-        context: question.context || question.whyAsked || `Repository: ${repository.fullName}`,
-      }));
-      return res.json({ questions: selected, cached: true });
+      return res.json({
+        questions: selectCachedQuestions(cached, category, count, repository.fullName),
+        cached: true,
+      });
+    }
+
+    if (!hasRepositoryContext(analysis)) {
+      return res.status(422).json({
+        error: 'The completed analysis does not contain enough repository evidence to generate interview questions.',
+        code: 'ANALYSIS_CONTEXT_UNAVAILABLE',
+        retryable: false,
+      });
     }
 
     const ai = getAIService();
-    let questions;
+    if (ai.getConfiguredProviders().length === 0) {
+      return res.status(503).json({
+        error: 'No AI provider is configured for interview question generation.',
+        code: 'AI_PROVIDER_NOT_CONFIGURED',
+        retryable: false,
+      });
+    }
 
-    if (ai.isAvailable()) {
-      const aiQuestions = await ai.generateInterviewQuestions(
-        analysis.technologies,
-        analysis.architecture,
+    if (!ai.isAvailable()) {
+      res.set('Retry-After', '10');
+      return res.status(503).json({
+        error: 'Configured AI providers are temporarily unavailable.',
+        code: 'AI_PROVIDER_UNAVAILABLE',
+        retryable: true,
+      });
+    }
+
+    const now = new Date();
+    generationLeaseId = randomUUID();
+    analysisId = analysis._id;
+    const claimFilter = {
+      _id: analysis._id,
+      analysisStatus: 'completed',
+      $or: [
+        { 'interviewQuestionsGeneration.leaseUntil': { $exists: false } },
+        { 'interviewQuestionsGeneration.leaseUntil': null },
+        { 'interviewQuestionsGeneration.leaseUntil': { $lte: now } },
+      ],
+      interviewQuestions: Array.isArray(analysis.interviewQuestions)
+        ? analysis.interviewQuestions
+        : { $exists: false },
+    };
+    const claimed = await ProjectAnalysis.findOneAndUpdate(
+      claimFilter,
+      {
+        $set: {
+          'interviewQuestionsGeneration.leaseId': generationLeaseId,
+          'interviewQuestionsGeneration.leaseUntil': new Date(
+            now.getTime() + QUESTION_GENERATION_LEASE_MS
+          ),
+        },
+      },
+      { new: true }
+    );
+
+    if (!claimed) {
+      const current = await ProjectAnalysis.findById(analysis._id).lean();
+      const currentQuestions = current ? getCachedQuestions(current) : [];
+      if (currentQuestions.length > 0) {
+        return res.json({
+          questions: selectCachedQuestions(currentQuestions, category, count, repository.fullName),
+          cached: true,
+        });
+      }
+
+      const leaseUntil = current?.interviewQuestionsGeneration?.leaseUntil;
+      if (leaseUntil && new Date(leaseUntil).getTime() > Date.now()) {
+        return sendQuestionsGenerationPending(res);
+      }
+
+      return res.status(409).json({
+        error: 'Repository analysis changed while interview questions were being prepared. Retry the request.',
+        code: 'ANALYSIS_CHANGED',
+        retryable: true,
+      });
+    }
+
+    let stage = 'quota';
+    try {
+      await consumeAiQuota(user);
+      stage = 'generation';
+
+      const questions = await ai.generateInterviewQuestions(
+        Array.isArray(analysis.technologies) ? analysis.technologies : [],
+        typeof analysis.architecture === 'string' ? analysis.architecture : '',
         category,
         count,
         {
           repositoryFullName: repository.fullName,
-          overview: analysis.projectOverview || analysis.aiReport?.overview,
-          importantFiles: analysis.importantFiles,
-          apiEndpoints: analysis.apiEndpoints,
-          knowledgeGaps: analysis.knowledgeGaps,
-          attackPoints: analysis.attackPoints,
+          overview: analysis.projectOverview || analysis.aiReport?.overview || '',
+          importantFiles: Array.isArray(analysis.importantFiles) ? analysis.importantFiles : [],
+          apiEndpoints: Array.isArray(analysis.apiEndpoints) ? analysis.apiEndpoints : [],
+          databaseModels: Array.isArray(analysis.databaseModels) ? analysis.databaseModels : [],
+          dependencies: Array.isArray(analysis.dependencies) ? analysis.dependencies : [],
+          knowledgeGaps: Array.isArray(analysis.knowledgeGaps) ? analysis.knowledgeGaps : [],
+          attackPoints: Array.isArray(analysis.attackPoints) ? analysis.attackPoints : [],
         }
       );
-      if (aiQuestions.length > 0) {
-        questions = aiQuestions;
-      } else {
-        return res.status(503).json({
-          error: 'Interview questions could not be generated from repository context.',
-          code: 'AI_PROVIDER_UNAVAILABLE',
-          questions: [],
+      const validatedQuestions = interviewQuestionsSchema.safeParse(questions);
+      if (!validatedQuestions.success) {
+        return res.status(502).json({
+          error: 'AI providers returned invalid interview questions. Please retry.',
+          code: 'AI_RESPONSE_INVALID',
+          retryable: true,
         });
       }
-    } else {
-      return res.status(503).json({
-        error: 'No AI provider is configured for interview question generation.',
-        code: 'AI_PROVIDER_UNAVAILABLE',
-        questions: [],
-      });
-    }
 
-    const enriched = questions.map((q) => ({
-      ...q,
-      context: q.context || `Repository: ${repository.fullName} | Technologies: ${analysis.technologies.join(', ')}`,
-    }));
-
-    const aiGenerated = ai?.isAvailable() && questions.some((question) =>
-      typeof question?.question === 'string' && question.question.trim()
-    );
-    if (aiGenerated) {
+      const generated = validatedQuestions.data.map((question) => ({
+        ...question,
+        context:
+          question.context ||
+          `Repository: ${repository.fullName} | Technologies: ${
+            Array.isArray(analysis.technologies) ? analysis.technologies.join(', ') : ''
+          }`,
+      }));
+      const merged = [];
       const seen = new Set();
-      const merged = [...enriched, ...cached].filter((question) => {
-        const key = String(question.question || '').trim().toLowerCase();
-        if (!key || seen.has(key)) return false;
+      for (const question of [...generated, ...cached]) {
+        const key = question.question.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
         seen.add(key);
-        return true;
-      });
-      await ProjectAnalysis.updateOne(
-        { _id: analysis._id },
-        {
-          $set: {
-            interviewQuestions: merged,
-            aiReport: {
-              ...(analysis.aiReport && typeof analysis.aiReport === 'object'
-                ? analysis.aiReport
-                : {}),
-              interviewQuestions: merged,
-            },
-          },
-        }
-      );
-    }
+        merged.push(question);
+      }
+      const validatedMerged = interviewQuestionsSchema.safeParse(merged.slice(0, 50));
+      if (!validatedMerged.success) {
+        return res.status(502).json({
+          error: 'AI providers returned invalid interview questions. Please retry.',
+          code: 'AI_RESPONSE_INVALID',
+          retryable: true,
+        });
+      }
 
-    res.json({ questions: enriched });
+      const update = {
+        $set: {
+          interviewQuestions: validatedMerged.data,
+          'interviewQuestionsGeneration.leaseId': '',
+          'interviewQuestionsGeneration.leaseUntil': null,
+        },
+      };
+      if (analysis.aiReport && typeof analysis.aiReport === 'object' && !Array.isArray(analysis.aiReport)) {
+        update.$set['aiReport.interviewQuestions'] = validatedMerged.data;
+      }
+
+      stage = 'persistence';
+      const persisted = await ProjectAnalysis.findOneAndUpdate(
+        {
+          _id: analysis._id,
+          analysisStatus: 'completed',
+          'interviewQuestionsGeneration.leaseId': generationLeaseId,
+        },
+        update,
+        { new: true }
+      );
+
+      if (!persisted) {
+        const current = await ProjectAnalysis.findById(analysis._id).lean();
+        const currentQuestions = current ? getCachedQuestions(current) : [];
+        if (currentQuestions.length > 0) {
+          return res.json({
+            questions: selectCachedQuestions(currentQuestions, category, count, repository.fullName),
+            cached: true,
+          });
+        }
+        return res.status(409).json({
+          error: 'The interview question generation lease expired. Retry the request.',
+          code: 'QUESTION_GENERATION_LEASE_EXPIRED',
+          retryable: true,
+        });
+      }
+
+      return res.json({
+        questions: selectCachedQuestions(
+          validatedMerged.data,
+          category,
+          count,
+          repository.fullName
+        ),
+        cached: false,
+      });
+    } catch (error) {
+      if (error instanceof AppError && error.statusCode === 429) {
+        return res.status(429).json({
+          error: error.message,
+          code: 'AI_DAILY_QUOTA_EXCEEDED',
+          retryable: false,
+        });
+      }
+
+      if (error instanceof AIError) {
+        const providerResponse = sendProviderError(res, error);
+        if (providerResponse) return providerResponse;
+      }
+
+      if (stage === 'quota' && isTransientDatabaseError(error)) {
+        res.set('Retry-After', '10');
+        return res.status(503).json({
+          error: 'AI usage could not be verified because storage is temporarily unavailable.',
+          code: 'AI_QUOTA_STORAGE_UNAVAILABLE',
+          retryable: true,
+        });
+      }
+
+      if (stage === 'persistence') {
+        const unavailable = isTransientDatabaseError(error);
+        console.error('[getQuestions] Failed to persist generated questions:', {
+          name: error?.name || 'Error',
+          code: error?.code || 'UNKNOWN',
+        });
+        return res.status(unavailable ? 503 : 500).json({
+          error: unavailable
+            ? 'Generated questions could not be saved because storage is temporarily unavailable.'
+            : 'Generated questions could not be saved.',
+          code: unavailable ? 'QUESTION_STORAGE_UNAVAILABLE' : 'QUESTION_PERSISTENCE_FAILED',
+          retryable: unavailable,
+        });
+      }
+
+      return next(error);
+    } finally {
+      if (generationLeaseId && analysisId) {
+        await releaseQuestionGenerationLease(analysisId, generationLeaseId);
+      }
+    }
   } catch (error) {
+    if (isTransientDatabaseError(error)) {
+      res.set('Retry-After', '10');
+      return res.status(503).json({
+        error: 'Interview data storage is temporarily unavailable.',
+        code: 'DATABASE_UNAVAILABLE',
+        retryable: true,
+      });
+    }
     next(error);
   }
 };

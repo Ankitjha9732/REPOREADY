@@ -21,22 +21,18 @@ export const preparationPlanSchema = allowUnknown(
   })
 );
 
-export const interviewQuestionsSchema = z
-  .array(
-    allowUnknown(
-      z.object({
-        question: z.string().min(1).max(2000),
-        category: z.string().max(60).optional(),
-        difficulty: z.coerce.number().min(1).max(5).optional(),
-        context: z.string().max(2000).optional(),
-        whyAsked: z.string().max(2000).optional(),
-        expectedAnswerPoints: z.array(z.string().max(1000)).max(20).optional(),
-        relevantFiles: z.array(z.string().max(500)).max(30).optional(),
-        followUp: z.string().max(1000).optional(),
-      })
-    )
-  )
-  .max(50);
+export const interviewQuestionSchema = z.object({
+  question: z.string().trim().min(1).max(2000),
+  category: z.string().max(60).optional(),
+  difficulty: z.coerce.number().min(1).max(5).optional(),
+  context: z.string().max(2000).optional(),
+  whyAsked: z.string().max(2000).optional(),
+  expectedAnswerPoints: z.array(z.string().max(1000)).max(20).optional(),
+  relevantFiles: z.array(z.string().max(500)).max(30).optional(),
+  followUp: z.string().max(1000).optional(),
+});
+
+export const interviewQuestionsSchema = z.array(interviewQuestionSchema).min(1).max(50);
 
 export const evaluationSchema = allowUnknown(
   z.object({

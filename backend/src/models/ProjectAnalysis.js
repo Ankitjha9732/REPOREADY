@@ -25,6 +25,10 @@ const ProjectAnalysisSchema = new Schema(
     databaseModels: { type: [Schema.Types.Mixed], default: [] },
     preparationPlan: { type: Schema.Types.Mixed, default: {} },
     interviewQuestions: { type: [Schema.Types.Mixed], default: [] },
+    interviewQuestionsGeneration: {
+      leaseId: { type: String, default: '' },
+      leaseUntil: { type: Date, default: null },
+    },
     technologies: {
       type: [String],
       default: []

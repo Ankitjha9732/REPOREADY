@@ -879,7 +879,7 @@ test('AI route returns 503 only when its database dependency is down', { skip: R
       body: {},
     });
     assert.equal(res.status, 503);
-    assert.match(res.json?.error || '', /Database connection required/i);
+    assert.equal(res.json?.code, 'DATABASE_UNAVAILABLE');
   } finally {
     restoreReadyState();
   }
